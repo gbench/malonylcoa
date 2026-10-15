@@ -359,6 +359,15 @@ kchart.agg <- \(instrument="rb2701", k=5, on="minutes", n=3, periods=c(10, 20, 3
   chob |> invisible() # 返回 chart object
 }
 
+# 自动为f准备batch_load()
+autofun = \(...,  f) tryCatch(f(...), error=\(e) {batch_load(); f(...)})
+
+# 自动kchart
+auto_kchart <- \(...) autofun(..., f=kchart)
+
+# 自动kchart.agg
+auto_kchart.agg <- \(...) autofun(..., f=kchart.agg)
+
 # ctp tickdata sql
 TICKSQL <- "select * from ##tbl where UpdateTime between #startime and #endtime"
 
