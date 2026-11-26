@@ -167,7 +167,7 @@ public class DMDMTest1 {
 			final var px = tick.dbl("LastPrice"); // 成交价格
 			final var vol = tick.i4("Volume"); // tick投递的Volume是当日的累计成交量:vol0,起点量vol1终点量,volume:期间流量
 			final var value = krb.get(kymdhm, px, px, px, px, 0, vol, vol, idx, 1, uptime); // 成交量初始为0
-			kcache.merge(key, value, (o, _) -> // 依据合约时间分组key进行K线聚合
+			kcache.merge(key, value, (o, p) -> // 依据合约时间分组key进行K线聚合
 			o.add(REC("HIGH", Math.max(o.dbl("HIGH"), px), "LOW", Math.min(o.dbl("LOW"), px), "CLOSE", px, "VOLUME",
 					vol - o.i4("VOL0"), "VOL1", vol, "IDX", idx, "TIMES", o.i4("TIMES") + 1, "UPTIME", uptime))); // 根据key进行K线聚合
 			final var kline = kcache.get(key); // 提取

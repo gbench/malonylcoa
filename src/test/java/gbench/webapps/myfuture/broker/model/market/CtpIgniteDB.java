@@ -148,7 +148,7 @@ public class CtpIgniteDB {
 
 		final var tblName = record.str(nameKey);
 		final var rec = record.filterNot(nameKey);
-		return client.tables().tableAsync(tblName).handle((tbl, _) -> tbl != null // 检查数据表是否存在
+		return client.tables().tableAsync(tblName).handle((tbl, t) -> tbl != null // 检查数据表是否存在
 				? completedFuture(tbl) // 数据表存在，封装成Future结构以便与createTableAsync形成类型同构
 				: client.catalog().createTableAsync(rec2tdf(rec, tblName)) // 数据表不存在则创建数据表
 						.thenCompose(CompletableFuture::completedFuture))
@@ -156,7 +156,7 @@ public class CtpIgniteDB {
 					final var kvv = tbl.keyValueView();
 					final var key = rec.filter(pk).mutate(CtpIgniteDB::asTuple);
 					final var val = rec.filterNot(pk).mutate(CtpIgniteDB::asTuple);
-					return kvv.putAsync(null, key, val).thenCompose(_ -> kvv.getAsync(null, key));
+					return kvv.putAsync(null, key, val).thenCompose(e -> kvv.getAsync(null, key));
 				}).thenAccept(callback).join();
 
 	}

@@ -135,7 +135,7 @@ public class CtpTickDataMQ {
 				StreamSupport.stream(records.spliterator(), false)
 						.map(rec -> REC("ID", rec.offset()).derive(REC(rec.value())))
 						.collect(Collectors.groupingBy(r -> r.str("InstrumentID")))
-						.forEach((_, es) -> pool.execute(() -> es.forEach(tickdata_handler::apply)));
+						.forEach((instid, es) -> pool.execute(() -> es.forEach(tickdata_handler::apply)));
 
 				consumer.commitAsync(); // 批次末尾一次性提交
 			}
