@@ -211,7 +211,7 @@ public class CtpIgniteDB {
 		final var types = proto.entrySet().stream().reduce(new LinkedHashMap<String, ColumnType<?>>(), (acc, a) -> {
 			acc.put(String.valueOf(a.getKey()), inferColumnType(a.getValue()));
 			return acc;
-		}, (a, _) -> a);
+		}, (a, b) -> a);
 		final var pk = types.entrySet().stream()
 				.filter(e -> "ID".equalsIgnoreCase(e.getKey()) && e.getValue() == ColumnType.INT32)
 				.map(Map.Entry::getKey).findFirst().orElse(types.keySet().iterator().next()); // 否则取第一列
@@ -347,7 +347,7 @@ public class CtpIgniteDB {
 	}
 
 	public static Tuple asTuple(IRecord rec) {
-		final var val = rec.tupleS().reduce(Tuple.create(), (acc, a) -> acc.set(a._1(), a._2()), (a, _) -> a);
+		final var val = rec.tupleS().reduce(Tuple.create(), (acc, a) -> acc.set(a._1(), a._2()), (a, b) -> a);
 		return val;
 	}
 
