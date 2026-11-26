@@ -384,6 +384,36 @@ public interface IRecord extends Iterable<Tuple2<String, Object>>, Comparable<IR
 	}
 
 	/**
+	 * 提取record类型的结果 <br>
+	 * <p>
+	 * 可以识别的值类型IRecord,Map,Collection,Array其中Collection和Array 的 key为索引序号，从开始
+	 *
+	 * @param <X>          源数据类型
+	 * @param <Y>          目标数据类型,即 IRecord,Map,Collection,Array 其中之一
+	 * @param key          键名
+	 * @param preprocessor 预处理器
+	 * @return IRecord类型的值
+	 */
+	@SuppressWarnings("unchecked")
+	default <X, Y> IRecord rec(final String key, final Function<X, Y> preprocessor) {
+		return rec(key, (k, v) -> preprocessor.apply((X) v));
+	}
+
+	/**
+	 * 提取record类型的结果 <br>
+	 * <p>
+	 * 可以识别的值类型IRecord,Map,Collection,Array其中Collection和Array 的 key为索引序号，从开始
+	 *
+	 * @param <X>          源数据类型
+	 * @param <Y>          目标数据类型,即 IRecord,Map,Collection,Array 其中之一
+	 * @param key          键名
+	 * @return IRecord类型的值
+	 */
+	default <X, Y> IRecord rec(final String key) {
+		return rec(key, (k, v) -> v);
+	}
+
+	/**
 	 * 根据路径提取数据
 	 *
 	 * @param <X>          元素类型
