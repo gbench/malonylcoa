@@ -59,7 +59,7 @@ public interface IJdbcApp {
 	}
 
 	/**
-	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 * HashMap&lt;String,String&gt;() 的 spp.
 	 * 
 	 * @param <T>     数据库类型
@@ -72,7 +72,7 @@ public interface IJdbcApp {
 	}
 
 	/**
-	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 * HashMap&lt;String,String&gt;() 的 spp.
 	 * 
 	 * @param <T>      数据库类型
@@ -86,7 +86,7 @@ public interface IJdbcApp {
 	}
 
 	/**
-	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 * HashMap&lt;String,String&gt;() 的 spp.
 	 * 
 	 * @param <T>     数据库类型
@@ -100,7 +100,7 @@ public interface IJdbcApp {
 	}
 
 	/**
-	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * 创建数据库接口实例 注意：当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 * HashMap&lt;String,String&gt;() 的 spp.
 	 * 
 	 * @param <T>                  数据库类型
@@ -154,7 +154,7 @@ public interface IJdbcApp {
 	 * values (#name,#password,#sex,#address,#birth,#phonenumber,#email) <br>
 	 * 
 	 * @param lines 命名sql 的行的数据流
-	 * @return {name-&gt;sql},当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * @return {name-&gt;sql},当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 *         HashMap&lt;String,String&gt;()
 	 */
 	static Map<String, String> namedsqls(final Stream<String> lines) {
@@ -165,10 +165,10 @@ public interface IJdbcApp {
 	/**
 	 * 相对于clazz的存在位置的sqlfile的namedsql
 	 * 
-	 * @param sqlfile sql 文件的名称，当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * @param sqlfile sql 文件的名称，当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 *                HashMap&lt;String,String&gt;()
 	 * @param clazz   sqlfile 相对基路径
-	 * @return {name-&gt;sql},当sql文件不存在的啥时候，返回一个不含有任何匀速的 空Map，即new
+	 * @return {name-&gt;sql},当sql文件不存在的啥时候，返回一个不含有任何元素的 空Map，即new
 	 *         HashMap&lt;String,String&gt;()
 	 */
 	static Map<String, String> namedsqls(final String sqlfile, final Class<?> clazz) {
