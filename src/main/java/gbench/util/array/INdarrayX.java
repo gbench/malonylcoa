@@ -25,7 +25,7 @@ import gbench.util.lisp.Tuple2;
  * 
  * @author gbench
  *
- * @param <T> 袁术类型
+ * @param <T> 元素类型
  */
 public interface INdarrayX<T> extends INdarray<T> {
 
