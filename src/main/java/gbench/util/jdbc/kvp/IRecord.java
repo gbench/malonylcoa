@@ -4811,6 +4811,33 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
+	 * 全集别名-kvp键名顺序:保持kvps记录键名顺序的全序列键名的别名构建 <br>
+	 * 例如：对象 rec={a:1,b:2,c:3,d:4} <br>
+	 * rec.alias("a,A,c,C"); 返回 {A:1,C:3,b:2,d:4} <br>
+	 * rec.alias("a,A,c,C,e,E"); 返回 {A:1,b:2,C:3,d:4} <br>
+	 *
+	 * @param kvps 健名映射序列, name1,alias_name1,name2,alias_name2 ... , 键名间采用英文 逗号',',
+	 *             分号';'分隔
+	 * @return 生成一个 同结构的对象,健名使用新值 {alias_name1,alias_name2}
+	 */
+	default IRecord alias2(final String kvps) {
+		final var clone = this.duplicate(); // 克隆体
+		final var rec = REC(); // 返回值新纪录
+		final var ps = kvps.split("[,;]+");
+
+		for (int i = 0; i < ps.length; i += 2) {
+			final var k = ps[i];
+			final var _k = (i + 1) < ps.length ? ps[i + 1] : ps[i];
+			if (clone.has(k)) { //
+				rec.add(_k, clone.get(k)); // 在新记录中增加改名后的变量值
+				clone.remove(k); // 从克隆体 剔除原来的k
+			}
+		}
+
+		return rec.add(clone);
+	}
+
+	/**
 	 * aoks2rec 的别名 <br>
 	 * 对键名集合进行Map,不对value 进行变换:applyOnkeys 的简写
 	 * 

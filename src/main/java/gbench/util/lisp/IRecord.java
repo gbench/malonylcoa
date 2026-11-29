@@ -404,9 +404,9 @@ public interface IRecord extends Iterable<Tuple2<String, Object>>, Comparable<IR
 	 * <p>
 	 * 可以识别的值类型IRecord,Map,Collection,Array其中Collection和Array 的 key为索引序号，从开始
 	 *
-	 * @param <X>          源数据类型
-	 * @param <Y>          目标数据类型,即 IRecord,Map,Collection,Array 其中之一
-	 * @param key          键名
+	 * @param <X> 源数据类型
+	 * @param <Y> 目标数据类型,即 IRecord,Map,Collection,Array 其中之一
+	 * @param key 键名
 	 * @return IRecord类型的值
 	 */
 	default <X, Y> IRecord rec(final String key) {
@@ -1983,7 +1983,7 @@ public interface IRecord extends Iterable<Tuple2<String, Object>>, Comparable<IR
 
 		for (int i = 0; i < ps.length; i += 2) {
 			final var k = ps[i];
-			final var _k = ps[i + 1];
+			final var _k = (i + 1) < ps.length ? ps[i + 1] : ps[i];
 			if (clone.has(k)) { //
 				rec.add(_k, clone.get(k)); // 在新记录中增加改名后的变量值
 				clone.remove(k); // 从克隆体 剔除原来的k
