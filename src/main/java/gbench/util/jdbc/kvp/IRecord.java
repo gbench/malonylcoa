@@ -4839,17 +4839,17 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 		final var clone = this.duplicate(); // 克隆体
 		final var rec = REC(); // 返回值新纪录
 		final var ps = kvps.split("[,;]+");
-		final var key2removed = new ArrayList<String>(this.size()); // 缓存一下要被删除的元素
+		final var ks = new ArrayList<String>(this.size()); // 缓存一下要被删除的元素,keys to be removed
 		for (int i = 0; i < ps.length; i += 2) {
 			final var k = ps[i];
 			final var _k = (i + 1) < ps.length ? ps[i + 1] : ps[i];
 			if (clone.has(k)) { //
 				rec.add(_k, clone.get(k)); // 在新记录中增加改名后的变量值
-				key2removed.add(k); // 注意此处不能使用clone.remove(k); 因为 remove 并不会真的删除元素
+				ks.add(k); // 注意此处不能使用clone.remove(k); 因为 remove 并不会真的删除元素
 			}
 		}
 
-		return rec.add(delflag ? REC() : clone.filterNot(key2removed.toArray(String[]::new)));
+		return rec.add(delflag ? REC() : clone.filterNot(ks.toArray(String[]::new)));
 	}
 
 	/**
