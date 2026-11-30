@@ -190,4 +190,36 @@ public class NdarrayTest {
 		println("nd.cuts(2,true)", nd.cuts(2, true));
 	}
 
+	/**
+	 * 集合原损的测试
+	 */
+	@Test
+	public void sets() {
+		final var a = INdarray.nd(1, 2, 3, 4);
+		final var b = INdarray.nd(2, 3, 4, 5);
+
+		println("a", a, "b", b);
+		println("a.contains(1)", a.contains(1));
+		println("b.contains(1)", b.contains(1));
+		println("a.containsNot(1)", a.containsNot(1));
+		println("b.containsNot(1)", b.containsNot(1));
+		println("a.union(b)", a.union(b));
+		println("b.union(a)", b.union(a));
+		println("a.intersection(b)", a.intersection(b));
+		println("b.intersection(a)", b.intersection(a));
+		println("a.diff(b)", a.diff(b));
+		println("b.diff(a)", b.diff(a));
+	}
+
+	@Test
+	public void filters() {
+		final var a = INdarray.nats(10);
+
+		println("a.filter2((e) -> e % 2 == 0)", a.filter2((e) -> e % 2 == 0));
+		println("a.filterNot2((e) -> e % 2 == 0)", a.filterNot2((e) -> e % 2 == 0));
+
+		println("a.filter2((i, e) -> e % 2 == 0)", a.filter2((i, e) -> e % 2 == 0));
+		println("a.filterNot2((i, e) -> e % 2 == 0)", a.filterNot2((i, e) -> e % 2 == 0));
+	}
+
 }

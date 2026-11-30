@@ -1,5 +1,6 @@
 package gbench.util.array;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -132,6 +133,35 @@ public interface IStream<T> extends Iterable<T> {
 	}
 
 	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default Stream<T> filterNot(final Predicate<? super T> predicate) {
+		return stream().filter(predicate.negate());
+	}
+
+	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default Stream<T> filterNot(final BiPredicate<Integer, ? super T> predicate) {
+		return stream().map(Tuple2.snb(0)).filter(tp -> predicate.negate().test(tp._1, tp._2)) //
+				.map(tp -> tp._2);
+	}
+
+	/**
 	 * 规约函数
 	 * 
 	 * @param accumulator an associative, non-interfering, statelessfunction for
@@ -244,6 +274,15 @@ public interface IStream<T> extends Iterable<T> {
 	default <U> U arrayOf(final Function<T[], U> mapper) {
 		final T[] ts = this.stream().collect(Types.arrayclc());
 		return mapper.apply(ts);
+	}
+
+	/**
+	 * 转换成list
+	 * 
+	 * @return
+	 */
+	default List<T> toList() {
+		return this.stream().toList();
 	}
 
 }

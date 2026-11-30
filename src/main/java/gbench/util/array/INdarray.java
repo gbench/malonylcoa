@@ -1553,6 +1553,62 @@ public interface INdarray<V> extends Comparable<INdarray<V>>, Iterable<V>, IStre
 	}
 
 	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default INdarray<V> filter2(final Predicate<? super V> predicate) {
+		return this.filter(predicate).collect(ndclc());
+	}
+
+	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default INdarray<V> filter2(final BiPredicate<Integer, ? super V> predicate) {
+		return this.filter(predicate).collect(ndclc());
+	}
+
+	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default INdarray<V> filterNot2(final Predicate<? super V> predicate) {
+		return this.filterNot(predicate).collect(ndclc());
+	}
+
+	/**
+	 * Returns a stream consisting of the elements of this stream that matchthe
+	 * given predicate.
+	 * <p>
+	 * This is an intermediateoperation.
+	 * 
+	 * @param predicate a non-interfering, statelesspredicate to apply to each
+	 *                  element to determine if itshould be included
+	 * @return T类型的元素流 [u]
+	 */
+	default INdarray<V> filterNot2(final BiPredicate<Integer, ? super V> predicate) {
+		return this.filterNot(predicate).collect(ndclc());
+	}
+
+	/**
 	 * 扁平化
 	 *
 	 * @param <U>      结果元素类型
@@ -2836,6 +2892,60 @@ public interface INdarray<V> extends Comparable<INdarray<V>>, Iterable<V>, IStre
 	 */
 	default INdarrayX<V> nx(final Object... kvs) {
 		return this.withNX(e -> e, kvs);
+	}
+
+	/**
+	 * 检测是否包含v元素
+	 * 
+	 * @param 特定元素
+	 * @return
+	 */
+	default boolean contains(final V v) {
+		for (final var u : this.data()) {
+			if (Objects.equals(u, v))
+				return true;
+		}
+		return false;
+	}
+
+	/**
+	 * 检测是否不包含v元素
+	 * 
+	 * @param v 特定元素
+	 * @return
+	 */
+	default boolean containsNot(final V v) {
+		return !this.contains(v);
+	}
+
+	/**
+	 * 检测是否包含v元素
+	 * 
+	 * @param nd 另一个集合
+	 * @return
+	 */
+	default INdarray<V> diff(final INdarray<V> nd) {
+		return (null == nd || nd.length() < 1) ? this.dupdata() : this.filter(nd::containsNot).collect(ndclc());
+	}
+
+	/**
+	 * 合并两个集合
+	 * 
+	 * @param nd 另一个集合
+	 * @return
+	 */
+	default INdarray<V> intersection(final INdarray<V> nd) {
+		return this.filter(nd::contains).collect(ndclc());
+	}
+
+	/**
+	 * 合并两个集合
+	 * 
+	 * @param nd 另一个集合
+	 * @return
+	 */
+	default INdarray<V> union(final INdarray<V> nd) {
+		return this.concat(nd.diff(this));
 	}
 
 	/**
