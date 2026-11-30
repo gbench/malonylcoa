@@ -2762,9 +2762,42 @@ public class Jdbcs {
 	 * @param key 鍵名
 	 * @return 处理函数
 	 */
-	public static Consumer<? super IRecord> h2_json_processor(final String key) {
+	public static Consumer<? super IRecord> h2_json_cs_handler(final String key) {
 
 		return e -> e.compute(key, Jdbcs::bytes2obj); // 属性处理
+	}
+
+	/**
+	 * h2数据库的json字段的数据处理器
+	 * 
+	 * @param key 鍵名
+	 * @return 处理函数
+	 */
+	public static Function<? super IRecord, IRecord> h2_json_fn_handler(final String key) {
+
+		return e -> e.set(key, Jdbcs::bytes2obj); // 属性处理
+	}
+
+	/**
+	 * h2数据库的json字段的数据处理器(h2_json_cs_handler的别名)
+	 * 
+	 * @param key 鍵名
+	 * @return 处理函数
+	 */
+	public static Consumer<? super IRecord> h2_json_processor(final String key) {
+
+		return Jdbcs.h2_json_cs_handler(key); // 属性处理
+	}
+
+	/**
+	 * h2数据库的json字段的数据处理器(h2_json_fn_handler的别名)
+	 * 
+	 * @param key 鍵名
+	 * @return 处理函数
+	 */
+	public static Function<? super IRecord, IRecord> h2_json_processor2(final String key) {
+
+		return Jdbcs.h2_json_fn_handler(key); // 属性处理
 	}
 
 	/**
