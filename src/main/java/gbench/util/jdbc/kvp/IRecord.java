@@ -2865,7 +2865,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 生成一个 记录对象，不会对原来的对象进行更改操作
+	 * 生成一个 记录对象，不会对原来的对象进行更改操作。如果要实现删除效果可以使用filter,或是filterNot替代
 	 * 
 	 * @param key 需要移除的键值名
 	 * @return 移除了指定key的字段序列
@@ -2875,7 +2875,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 生成一个 记录对象，不会对原来的对象进行更改操作
+	 * 生成一个 记录对象，不会对原来的对象进行更改操作，如果要实现删除效果可以使用filter,或是filterNot替代
 	 * 
 	 * @param idx 字段索引编号从0开始
 	 * @return 移除了指定idx的字段序列
@@ -4811,30 +4811,45 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 全集别名-kvp键名顺序:保持kvps记录键名顺序的全序列键名的别名构建 <br>
+	 * 全集别名-kvp键名顺序:保持kvps记录键名顺序的全序列键名的别名构建,未被标记的键名会被放结尾 <br>
 	 * 例如：对象 rec={a:1,b:2,c:3,d:4} <br>
-	 * rec.alias("a,A,c,C"); 返回 {A:1,C:3,b:2,d:4} <br>
-	 * rec.alias("a,A,c,C,e,E"); 返回 {A:1,b:2,C:3,d:4} <br>
+	 * rec.alias2("a,A,c,C"); 返回 {A:1,C:3,b:2,d:4} <br>
+	 * rec.alias2("a,A,c,C,e,E"); 返回 {A:1,C:3,b:2,d:4} <br>
 	 *
 	 * @param kvps 健名映射序列, name1,alias_name1,name2,alias_name2 ... , 键名间采用英文 逗号',',
 	 *             分号';'分隔
 	 * @return 生成一个 同结构的对象,健名使用新值 {alias_name1,alias_name2}
 	 */
 	default IRecord alias2(final String kvps) {
+		return this.alias2(kvps, false); // 未在kvps中出现的原来的键不予删除（保留原来的键）
+	}
+
+	/**
+	 * 全集别名-kvp键名顺序:保持kvps记录键名顺序的全序列键名的别名构建,delflag 决定是否保留不改名的键名 <br>
+	 * 例如：对象 rec={a:1,b:2,c:3,d:4} <br>
+	 * rec.alias2("a,A,c,C"); 返回 {A:1,C:3,b:2,d:4} <br>
+	 * rec.alias2("a,A,c,C,e,E"); 返回 {A:1,C:3,b:2,d:4} <br>
+	 *
+	 * @param kvps    健名映射序列, name1,alias_name1,name2,alias_name2 ... , 键名间采用英文
+	 *                逗号',', 分号';'分隔
+	 * @param delflag 删除标记，不在 kvps 中出现的键值是否予以删除，false:不删除，true:给予删除
+	 * @return 生成一个 同结构的对象,健名使用新值 {alias_name1,alias_name2}
+	 */
+	default IRecord alias2(final String kvps, final boolean delflag) {
 		final var clone = this.duplicate(); // 克隆体
 		final var rec = REC(); // 返回值新纪录
 		final var ps = kvps.split("[,;]+");
-
+		final var key2removed = new ArrayList<String>(this.size()); // 缓存一下要被删除的元素
 		for (int i = 0; i < ps.length; i += 2) {
 			final var k = ps[i];
 			final var _k = (i + 1) < ps.length ? ps[i + 1] : ps[i];
 			if (clone.has(k)) { //
 				rec.add(_k, clone.get(k)); // 在新记录中增加改名后的变量值
-				clone.remove(k); // 从克隆体 剔除原来的k
+				key2removed.add(k); // 注意此处不能使用clone.remove(k); 因为 remove 并不会真的删除元素
 			}
 		}
 
-		return rec.add(clone);
+		return rec.add(delflag ? REC() : clone.filterNot(key2removed.toArray(String[]::new)));
 	}
 
 	/**
@@ -4881,6 +4896,27 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 */
 	default IRecord alias(final String keys) {
 		return keys(keys);
+	}
+
+	/**
+	 * 保证完整键名结构，没有被kvp标记的保持原样序列 <br>
+	 * 比如:REC("a",1,"b",2,"c",3,"d",4).alias3("b,b1;c,c1") 将返回
+	 * REC("a",1,"b1",2,"c1",3,"d",4), 而不是仅仅REC("b1",2,"c1",3) 这是 alias3 与
+	 * alias2(kvp,true) 的不同,另外，alias2(kvp,false) 即 alias2(kvp)其实会改变结果的键名序列
+	 * 
+	 * @param kvp 键值序列 k1,v1;k2,v2;...
+	 * @return keys未blank或是null时候返回一个复制品
+	 */
+	default IRecord alias3(final String keys) {
+		if (keys == null || keys.isBlank())
+			return this.duplicate();
+
+		final var ss = keys.strip().split("[;]+");
+		final var rec = Stream.of(ss).map(s -> s.split("[\\s*,]+"))
+				.map(p -> KVPair.KVP(p[0], p.length < 2 ? p[0] : p[1])).collect(IRecord.rclc2);
+		final Function<String, String> keymapper = k -> rec.stropt(k).orElse(k);
+
+		return this.alias(keymapper);
 	}
 
 	/**

@@ -44,4 +44,16 @@ public class KvpRecordTest {
 		println(_rb_.get("gbench", 34));
 	}
 
+	@Test
+	public void alias() {
+		final var rec = REC("a", 1, "b", 2, "c", 3, "d", 4);
+		println("rec", rec);
+		println("alias:a1,b1,c1,d1:全量改名相当于keys", rec.alias("a1,b1,c1,d1"));
+		println("alias2:b,b1,c,c1:默认", rec.alias2("b,b1,c,c1"));
+		println("alias2:a,A,c,C,e,E;false 保留非改名项目", rec.alias2("a,A,c,C,e,E", false));
+		println("alias2:a,A,c,C,e,E;true 删除非改名项目", rec.alias2("a,A,c,C,e,E", true));
+		println("alias3:b,b1;c,c1:保持原来顺序", rec.alias3("b,b1;c,c1"));
+		println("alias3:b,b1;c,c1:保持原来顺序", rec.alias3("b,b1;c;d,d1"));
+	}
+
 }
