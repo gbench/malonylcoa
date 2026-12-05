@@ -924,6 +924,26 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @param key 字段键名
 	 * @return Optional
 	 */
+	default Optional<Boolean> blnopt(final String key) {
+		return Optional.ofNullable(this.bool(key));
+	}
+
+	/**
+	 * 提取指定键名索引的可选值
+	 * 
+	 * @param idx 字段编号索引,从0开始
+	 * @return Optional
+	 */
+	default Optional<Boolean> blnopt(final int idx) {
+		return this.blnopt(this.keyOfIndex(idx));
+	}
+
+	/**
+	 * 提取指定键名的可选值
+	 * 
+	 * @param key 字段键名
+	 * @return Optional
+	 */
 	default Optional<Integer> i4opt(final String key) {
 		return Optional.ofNullable(this.i4(key));
 	}
@@ -4887,7 +4907,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * keys 的 别名 <br>
+	 * keys的别名(这个方法有些危险，单作为快捷方式提供，旨在保持思维连贯) <br>
 	 * 对键名集合进行Map,不对value 进行变换:applyOnkeys 的简写
 	 * 
 	 * @param keys 用keys替换键名数组,采用"[\\|/,\\\\]+"对键名进行分隔获得键名数组kk,对于
@@ -10705,6 +10725,35 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	static <T, U> Collector<T, ?, IRecord> rbclc(final Object[] keys, final Function<T, U> mapper) {
 		final var kk = Stream.of(keys).map(String::valueOf).toArray(String[]::new);// 键名列表
 		return new Builder(kk).collector(mapper);
+	}
+
+	/**
+	 * Record类型的T元素归集器
+	 *
+	 * @param <T> 元组值类型
+	 * @return IRecord类型的T元素归集器
+	 */
+	static <T> Collector<Tuple2<String, T>, ?, IRecord> recclc() {
+		return IRecord.recclc(e -> e);
+	}
+
+	/**
+	 * Record类型的T元素归集器
+	 *
+	 * @param <T>    元素类型
+	 * @param <U>    元组的1#位置占位符元素类型
+	 * @param mapper Tuple2 类型的元素生成器 t->(str,u)
+	 * @return IRecord类型的T元素归集器
+	 */
+	static <T, U> Collector<T, ?, IRecord> recclc(final Function<T, Tuple2<String, U>> mapper) {
+		return Collector.of((Supplier<List<T>>) ArrayList::new, List::add, (left, right) -> {
+			left.addAll(right);
+			return left;
+		}, (ll) -> { // finisher
+			final IRecord rec = REC(); // 空对象
+			ll.stream().map(mapper).forEach(rec::add);
+			return rec;
+		}); // Collector.of
 	}
 
 	/**
