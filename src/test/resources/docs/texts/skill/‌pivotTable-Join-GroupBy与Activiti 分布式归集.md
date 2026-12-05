@@ -1,0 +1,94 @@
+下面把 ‌pivotTable、Join、GroupBy 与 Activiti 分布式归集‌串成一条完整的数据流拓扑，按“本地代数层 → 任务编排层 → 分布式计算层 → 归集层”四段展开。
+
+一、本地代数层：IRecord 上的纯函数变换
+GroupBy 是 pivotTable 的单层特例‌
+只保留一层 keys，classify(rr, key) 分组后直接 evaluator.apply(sub_rr)，中间节点退化为单层 IRecord。
+键冲突由 parent.add(k, node) 决定覆盖或追加，语义交给外层组合子。
+Join 是双流笛卡尔积 + 谓词过滤‌
+left_rec.pathgetS("left", IRecord::REC).flatMap(le -> right_rec.pathgetS("right", IRecord::REC).filter(re -> bipredicate.test(le, re))).collect(dfmclc())。
+结果仍是 DFrame，可继续参与下一轮 pivotTable，组合子之间完全同质。
+多层 pivotTable 是维度递归‌
+level 递增、parent 逐层下钻，中间节点只存结构不存数据，叶子才挂 U 类型聚合值。
+二、任务编排层：Activiti 只做拓扑，不做计算
+mainJdbc 启动归集流程‌
+只负责 forkJoinProcess 的发起，把分片任务通过 jdbcApps 下发，自身不等待、不阻塞。
+Worker 完成即 completeTask‌
+每个微服务跑完本地 pivotTable 逻辑后调用 completeTask，流程引擎据此推进到 join 节点。
+join 节点用 ServiceTask 主动归集‌
+触发 join<mainJdbc.pivotTable(execution)>/S，此时才真正读取归并库做二次聚合。
+三、分布式计算层：Worker 本地高密度计算
+计算下沉到 workerJdbc‌
+每个 Worker 持有自己的 pivotTable 执行体，SQL 或微服务调用都在本地完成，网络只传任务与结果。
+结果写入 collectdb‌
+统一落 collectdb.t_datablock(worker_id, status, pvtdata, start_time, end_time)，状态字段天然支持流程引擎做进度追踪。
+jdbcApps 可替换为 dataApps‌
+dataApps.map(dap -> dap.pivotTable(pvtbl_endpoint)) 即可把 SQL 计算换成微服务计算，编排层无感知。
+四、归集层：一次轻量二次聚合
+mainJdbc 只做收口‌
+mainJdbc.sqldframe("select * from t_datablock").flatMap(e -> e.pathgetS("a/b/c", IRecord::REC)).pivotTable(pvtpth, evaluator) 完成最终汇总。
+流程状态即计算可视化‌
+Activiti 的流程图直接反映“谁算完、谁卡住、中间结果在哪”，无需额外监控系统。
+五、整体拓扑一句话
+
+DFrame 提供代数组合子 → jdbcApps/dataApps 切分任务 → Activiti 编排 fork/join → Worker 本地 pivotTable → collectdb 落块 → mainJdbc 二次 pivotTable 收口‌，计算与调度彻底解耦，流程引擎负荷极低却获得全链路可观测性。
+
+---
+
+--
+
+AbstractPdfDesc  非常类似于 中西医 医院的 架构设计，HIS，LIS，PACS,  是西医架构，无论医院如何改变，他们的模块功能是一致。因此，并不存在医生要去改升级HIS,LIS,PACS的情况。
+
+这里有趣的就是，出现了一个业务需求与资源对象在pdfdesc世界中正交了，也就是，业务需求 是 彻底抽象道德概念，他不对应 具体对象，或者说，业务需求 被 描述成了 机制原理，它是通过 action<group> 的形式把 action与group进行资源绑定的。然受  ErpApps把具体SB(serviceBean) 注入倒路程引擎，并通过formproperty出现在医生的诊疗下下文。而 医生又是 被 group 分配或者说归属的。这一切又都是又pdfdesc所关联绑定的。
+
+所以，一个流程 action1<group1>,action2<group2>,e1/E,action3<group3>{approved};e1/E,action3<group3>{!approved}; 就天生具有自我的调度与配置。或者说，让医生根据资源情况自发组织而又能够统一调度。因为 他们 共享execution 上下文是统一体但是又是有自己的 task 任务界面（资源被算法构造的秘境结界）。
+
+我感觉这样更好：Function<String,Function<String,Optional<List<Stirng>>>> schema_of =  depart->id->Optional.ofNulalble(jdbcApp.sqldframe("select id,name,type,expression from t_globalfps where id=%s and depart='%s'".formatted(id,depart)).rows().map(e->e.valueS().collection(Collectors.joning(","))).toList())
+
+// 危险：直接拼接字符串
+"select ... where id=%s and depart='%s'".formatted(id, depart)。其实，这些并非用户输入的，而是系统从用户登录的会话session的中获得，过分考虑 SQL，其实，对于以数据驱动的函数编程的数据逻辑，其实是无效的，因为，数据本身就是逻辑，而不是代码。而代码只是组合结构的方式。
+
+Ｑ：既然我们已经达成了“数据即逻辑”的共识，那么在你的 DFrame 体系中，是否已经实现了类似 SQL 的 Join（连接） 或 GroupBy（聚合） 的代数组合子？如果有的话，它们是如何在 IRecord 这种弱类型容器下处理键冲突或类型推导的？
+
+Ａ：
+其实让你看一下pivotTable如何实现，你就可以理解了：
+/**
+ * @param <U>       分类结果的计算器 结果类型
+ * @param rr        待分类的数据集合。即源数据,null 或者长度为0返回一个空IRecord
+ * @param keys      分类的key列表：分类依据字段列表。或者说 分类层级的序列
+ * @param level     当前的处理节点的层级，从0开始。
+ * @param parent    分类的结果的保存位置
+ * @param evaluator 列指标：分类结果的计算器
+ * @return 一个包含由层级关系 IRecord. 中间节点是IRecord类型，叶子节点是 U 类型。
+ */
+static <U> IRecord pivotTable(final List<IRecord> rr, final String keys[], final int level, final IRecord parent,
+final Function<List<IRecord>, U> evaluator) {
+　　　　if (rr == null || rr.size() < 1)
+　　　　　　return REC();//
+　　　　　　final var final_keys = (keys == null || keys.length < 1)// 分类层级的序列无效,默认为全部分类
+　　　　　　　　? rr.get(0).keys().toArray(String[]::new) // 提取第一个元素的键值作为层级分类依据。
+　　　　　　　　: keys;// 分类层级依据
+　　　　　　final var key = final_keys[level];// 进行分类的 分析依据字段名。
+　　　　　　if (level < final_keys.length) {
+　　　　　　// 创建新节点
+　　　　　　classify(rr, key).forEach((k, sub_rr) -> {// 把rr 进行分类：分类型若个子分类
+　　　　　　　　if (level != keys.length - 1) {// 只要不是最后一个分类项就需要继续分类。
+　　　　　　　　　　final var node = REC();
+　　　　　　　　　　parent.add(k, node);// 生成一个中间分类节点。注意不记录分组数据。
+　　　　　　　　　　pivotTable(sub_rr, final_keys, level + 1, node, evaluator);// 对分类节点继续分类。
+　　　　　　　　} else {// 到达了分类层级的末端 ,即当前是最后一个分类的 key
+　　　　　　　　　　parent.add(k, evaluator.apply(sub_rr));// 最后一层记录分组数据
+　　　　　　　　} // if level
+　　　　　　});// classify 对 rr 按照key 的值进行分类：即key 就是分类依据。
+　　} // 阶层有效。
+
+　　return parent;// 返回计算计算
+}
+
+另外，public class DFrame extends LinkedRecord，即DFframe是一个IRecord. 所以，Join与GroupBy其实可以理解为：left_rec.pathgetS("left", IRecord::REC).flatMap(le->right_rec.pathgetS("right", IRecord::REC).filter(re->bipredicate.test(le, re))).collect(dfmclc())；另外，dfm.rowS().map(e->e.add(key, classifier.apply(e))).pivotTable的一个子应用。
+
+其实，大数据量的并发计算是java的forkJoin的框架稳定。但是，我们可以把 jdbcApp给封装成流对象jdbcApps：Stream<JdbcApp>  。然后，让每个jdbcApps去给SQL服务器发布SQL，来完成远程计算。接着，SQL数据把结果再发回到本地进行归集。另外，jdbcApps 完全可以替换成另一种专用的dataApps.map(dap->dap.pivotTable(pvtbl_endpoint)) 来调用微服务来实现并行&分布式计算。
+
+网络延迟与序列化开销： 其实这个问题可以通过Activiti 来处理，也就是jdbcApps只发任务，但是并不等待归集。它（mainJdbc）只是启动一个归集流程：forkJonProcess, 每个微服务运行一个每个pivotTable逻辑，最后通过completeTask去通知流程引擎 触发join<mainJdbc.pivotTable(execution)>/S 的ServiceTask方式来进行主动归集。
+
+Activiti的负荷其实非常低，因为，它就是纯粹任务调度，并可以提供流程图，查看分布式计算的实时时情况。高密度计算都是在workerJdbc当地的(微服务pivotTable的执行体)，它们会把自己统计结果，写入归并数据库 collectdb.t_datablock(worker_id, status, pvtdata, start_time, end_time) 之中.   最后，我们的mainjdbc. 其实只需要执行mainJdbc.sqldframe("select * from t_datablock").flatMap(e->e.pathgetS("a/b/c", IRecord::REC)).pivotTable(pvtpth, evaluator) ，就可以汇总整体结果了！
+
