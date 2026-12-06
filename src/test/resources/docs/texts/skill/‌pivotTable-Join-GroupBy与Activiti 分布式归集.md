@@ -92,9 +92,45 @@ final Function<List<IRecord>, U> evaluator) {
 
 另外，public class DFrame extends LinkedRecord，即DFframe是一个IRecord. 所以，Join与GroupBy其实可以理解为：left_rec.pathgetS("left", IRecord::REC).flatMap(le->right_rec.pathgetS("right", IRecord::REC).filter(re->bipredicate.test(le, re))).collect(dfmclc())；另外，dfm.rowS().map(e->e.add(key, classifier.apply(e))).pivotTable的一个子应用。
 
-其实，大数据量的并发计算是java的forkJoin的框架稳定。但是，我们可以把 jdbcApp给封装成流对象jdbcApps：Stream<JdbcApp>  。然后，让每个jdbcApps去给SQL服务器发布SQL，来完成远程计算。接着，SQL数据把结果再发回到本地进行归集。另外，jdbcApps 完全可以替换成另一种专用的dataApps.map(dap->dap.pivotTable(pvtbl_endpoint)) 来调用微服务来实现并行&分布式计算。
+其实，大数据量的并发计算是java的forkJoin的框架稳定性。但是，我们可以把 jdbcApp给封装成流对象jdbcApps：Stream<JdbcApp> 。然后，让每个jdbcApps去给SQL服务器发布SQL，来完成远程计算。接着SQL数据库会把结果再发回到本地进行归集。另外，jdbcApps完全可以替换成另一种专用的dataApps。来调用微服务来实现并行&分布式计算。
 
-网络延迟与序列化开销： 其实这个问题可以通过Activiti 来处理，也就是jdbcApps只发任务，但是并不等待归集。它（mainJdbc）只是启动一个归集流程：forkJonProcess, 每个微服务运行一个每个pivotTable逻辑，最后通过completeTask去通知流程引擎 触发join<mainJdbc.pivotTable(execution)>/S 的ServiceTask方式来进行主动归集。
+final callbacks = new HashMap<String, Runnable()>() # 回调函数集合, 当工作节点完成返回时回调mainJdbc的回传url
+final var dbkproto = REC("id", 1, "token", UUID.randomUUID().toString(), "appname", "demoapp", "node_id", 1, "worker_id", 1, 
+  "pvtdata", REC(), "status", 1, "start_time", LocalDateTime.now(), "end_time", LocalDateTime.now());
+this.getCollectJdbc().sqlexecute(ctsql("t_datablock", dbkproto)); # 创建缓存数据表
+final var appname = "PVTBLAPP%s".formatted(LocalDateTime.now()); // 生成appname
 
-Activiti的负荷其实非常低，因为，它就是纯粹任务调度，并可以提供流程图，查看分布式计算的实时时情况。高密度计算都是在workerJdbc当地的(微服务pivotTable的执行体)，它们会把自己统计结果，写入归并数据库 collectdb.t_datablock(worker_id, status, pvtdata, start_time, end_time) 之中.   最后，我们的mainjdbc. 其实只需要执行mainJdbc.sqldframe("select * from t_datablock").flatMap(e->e.pathgetS("a/b/c", IRecord::REC)).pivotTable(pvtpth, evaluator) ，就可以汇总整体结果了！
+INdarray.nd(this.tq().list()).peek(tasks -> this.prepareJdbcApps(tasks.size())) // 根据任务数量准备微服务集群资源：tasks.size()代表问题规模并非独赢服务实例数量
+.map((i, task) -> REC("id", i, "taskId", task.getId())).parallel().forEach(r -> { // 分配任务
+  final var workerId = i; # 把工作者编号绑定为序列号从0开始
+  final var workerJdbc = this.getJdbcApp(REC("workerId", workerId)); // 获得jdbc资源服务
+  final var startTime = LocalDateTime.now(); # 下达任务的开始时间
+  final var dbkrb = IRecord.rb("appname,token,node_id,worker_id,status,pvtdata,start_time,end_time"); # 分区结果记录构建器
+  final var token0 = UUID.randomUUID().toString(); # 任务派发token, 随机Id，用于识别标识有效任务的口令号，避免已被拒绝断定死亡的阶段重新服务重传结果！
+  
+  workerJdbc.post(msvc_pvtbl_endpoint, REC("dbname", dbname, "token", token0))
+    .thenAccept((result) -> { # 登记完成回调: msvc_pvtbl_endpoint完成后再把结果推回！
+      callbacks.computeIfAbsent("%s[%s]".formatted(appname, workerId), () -> { # 加入回调
+        final var pvtdata = result.rec("pvtdata").json(); // 提取运算结构
+        final var status = result.bool("status"); // 执行状态
+        final var nodeId = result.str("nodeId"); // 计算节点Id
+        final var endTime = result.ldt("endTime"); // 节点计算结束时间（节点提交子成果时间）
+        final var completeTime = LocalDateTime.now(); // 任务完成时间(worker线程体提交任务时间：相当为worker线程委托计算节点完成计算任务）
+        final var token1 = result.str("token"); // 节点回传token
+        if(status && Objects.equals(token0, token1)) { # 任务完成状态
+          // 写入归集数据库，这一步最好在workerJdbc中完成，在此表示只是为了演示子成果的汇报央视。
+          this.getCollectJdbc().sqlexecute(insql("t_datablock", dbkrb.get(appname, token, nodeId, workerId, status, pvtdata, startTime, endTime, completeTime))); 
+          // 这才是关键其实activiti关系的只有工作节点返回的workerId以及执行状态！它需要根据status断定是否重新派发对应的dbname!
+          this.rt().completeTask(taskId, result.filter("dbname,complete_time")); // 完成任务
+        } else { // 
+          log.warn("结果无效此次任务执行失败:%s, [status:%s, token0:%s, token1:%s]".formatted(result.str("error"), status, token0, token1));
+        } # if
+      }); # computeIfAbsent
+  }); # thenAccept
+
+}); # forEach
+
+网络延迟与序列化开销： 其实这个问题可以通过Activiti 来处理，也就是jdbcApps只发任务，但是并不等待归集。它（mainJdbc）只是启动一个归集流程：forkJonProcess, 每个微服务运行一个每个pivotTable逻辑【workerJdbc.post(msvc_pvtbl_endpoint, REC("dbname", dbname)))】，最后通过completeTask去通知流程引擎，触发【join<mainJdbc.pivotTable(execution)>/S 】的ServiceTask方式来进行主动归集。
+
+Activiti的负荷其实非常低，因为，它就是纯粹任务调度，并可以提供流程图，查看分布式计算的实时时情况。高密度计算都是在workerJdbc当地的(微服务pivotTable的执行体)，它们会把自己的统计结果，写入归并数据库 collectdb.t_datablock(id, worker_id, status, pvtdata, start_time, end_time) 之中.   最后，我们的mainjdbc. 其实只需要执行mainJdbc.sqldframe("select * from t_datablock").flatMap(e->e.pathgetS("a/b/c", IRecord::REC)).pivotTable(pvtpth, evaluator) ，就可以汇总整体结果了！
 
