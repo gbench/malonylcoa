@@ -94,13 +94,30 @@ final Function<List<IRecord>, U> evaluator) {
 
 其实，大数据量的并发计算是java的forkJoin的框架稳定性。但是，我们可以把 jdbcApp给封装成流对象jdbcApps：Stream<JdbcApp> 。然后，让每个jdbcApps去给SQL服务器发布SQL，来完成远程计算。接着SQL数据库会把结果再发回到本地进行归集。另外，jdbcApps完全可以替换成另一种专用的dataApps。来调用微服务来实现并行&分布式计算。
 
+# ------------------------------------------------------------
+# 分布式框架
+# ------------------------------------------------------------
+| 步骤 | 构件 |
+|---|---|
+| 取任务 | `tq().list()` |
+| 备资源 | `prepareJdbcApps(tasknd)` |
+| 扇出派单 | `parallel().forEach` + `post` |
+| 撕票 | `callbacks.put(key, handler)` |
+| 异步上报 | `POST /mainjdbc/complete` |
+| 兑票 | `callbacks.get(key)` |
+| 校验身份 | `token0.equals(token1)` |
+| 落库 | `insql("t_datablock", dbkrec)` |
+| 完结 | `completeTask(taskId, ...)` |
+# ------------------------------------------------------------
+
 final callbacks = new ConcurrentHashMap<String, Consumer<IRecord>>() # 回调函数集合, 当工作节点完成返回时回调mainJdbc的回传url, 注入spring上下文
 
 // 派单侧
 final var ldt = LocalDateTime.now(); # 一个默认事件的类型占位对象用来结构dbkproto，以便ctsql可以分析数据类型
 final var dbkproto = REC("id", 1, "token", UUID.randomUUID().toString(), "appname", "demoapp", "node_id", 1, "worker_id", 1, 
-  "pvtdata", REC(), "status", 1, "start_time", ldt, "end_time", ldt, "complete_time", ldt, "description", REC());
-this.getCollectJdbc().sqlexecute(ctsql("t_datablock", dbkproto)); # 创建缓存数据表
+  "pvtdata", REC(), "status", 1, "start_time", ldt, "end_time", ldt, "complete_time", ldt, "description", REC()); # 归集数据缓存表的基础结构
+final var collectJdbc = this.getCollectJdbc(); # 归集数据源的jdbc对象
+collectJdbc.sqlexecute(ctsql("t_datablock", dbkproto)); # 创建归集数据缓存表
 final var appname = "PVTBLAPP%s".formatted(LocalDateTime.now()); // 生成appname
 BiConsumer<INdarray<Task>, JdbcApps> taskDistributor = (tasknd, jdbcApps) -> tasknd.stream() 
   .map((i, task) -> REC("id", i, "taskId", task.getId())).parallel().forEach(r -> { // 分配任务
@@ -121,7 +138,7 @@ BiConsumer<INdarray<Task>, JdbcApps> taskDistributor = (tasknd, jdbcApps) -> tas
       final var description = REC("token", token0, "message", "任务执行成功！"); # 增加一个说明项目，方便dashboard时候状态展示 (woker可以把之执行近况写于此)
       if(status && Objects.equals(token0, token1)) { # 任务完成状态
         final var dbkrec = dbkrb.get(appname, token0, nodeId, workerId, status, pvtdata, startTime, endTime, completeTime, description); // 准备数据区块结果记录
-        this.getCollectJdbc().sqlexecute(insql("t_datablock", dbkrec));  // 写入归集数据库，这一步最好在workerJdbc中完成，在此表示只是为了演示子成果的汇报演示
+        collectJdbc .sqlexecute(insql("t_datablock", dbkrec));  // 写入归集数据库，这一步最好在workerJdbc中完成，在此表示只是为了演示子成果的汇报演示
         // 这才是关键其实activiti关系的只有工作节点返回的workerId以及执行状态！它需要根据status断定是否重新派发对应的dbname!
         this.rt().completeTask(taskId, REC("workerId", workerId, "appname", appname, "dbname", dbname, "completeTime", completeTime)); // 完成任务
       } else { //  任务执行失败！
