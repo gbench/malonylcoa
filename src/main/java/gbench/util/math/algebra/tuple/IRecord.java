@@ -3910,13 +3910,16 @@ public interface IRecord // 记录结构
 					final var k = keyer.apply(x);
 					final var v = valueer.apply(x);
 					lhm.computeIfAbsent(k, _k -> new ArrayList<V>()).add(v);
-				}, (tuples1, tuples2) -> {
-					tuples1.putAll(tuples2);
-					return tuples1;
+				}, (t1, t2) -> {
+					t2.forEach((k, v) -> t1.merge(k, v, (l1, l2) -> {
+						l1.addAll(l2);
+						return l1;
+					}));
+					return t1;
 				}, lhm -> { // 最终类型包装器
 					final var lhm1 = new LinkedHashMap<K, U>();
 
-					lhm.entrySet().stream().forEach(entry -> {
+					lhm.entrySet().forEach(entry -> {
 						final var key = entry.getKey(); // 键名
 						final var u = u_finisher.apply(entry.getValue()); // 值类型归集
 						lhm1.put(key, u); // 值类型
