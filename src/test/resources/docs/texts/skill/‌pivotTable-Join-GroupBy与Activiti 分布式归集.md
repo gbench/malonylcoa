@@ -151,10 +151,11 @@ MainJdbcController {
   // mainJdbc主程序的任务完成的回调Controller。
   @RequestMapping("complete")
   IRecord complete(final IRecord result) {
-    final var key = "%s[%s]".formatted(result.str("appname"), result.str("workerId"))；
+    final var key = "%s[%s]".formatted(result.str("appname"), result.str("workerId"));
+    final var callback = callbacks.get(key);
     if (callback != null) callback.accept(result);
     callbacks.remove(key);
-    return REC("code", 0, "message", "受理成功！");
+    return REC("code", 0, "message", "受理成功！");	
   }
 
 } // MainJdbcController
