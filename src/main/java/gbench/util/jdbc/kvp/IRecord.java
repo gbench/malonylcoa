@@ -9596,11 +9596,8 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @return 对rr进行分类的映射:Map&lt;String,List&lt;IRecord&gt;&gt;
 	 */
 	static Map<String, List<IRecord>> classify(final Iterable<IRecord> rr, final String key) {
-		var mm = StreamSupport.stream(rr.spliterator(), true).filter(Objects::nonNull).collect(groupby(e -> {
-			var k = e.str(key);
-			return k == null ? "unknown " : k;
-		}));
-		return mm;
+		return StreamSupport.stream(rr.spliterator(), true).filter(Objects::nonNull)
+				.collect(groupby(e -> e.stropt(key).orElse("unknown")));
 	}
 
 	/**
@@ -9663,7 +9660,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 		if (level < final_keys.length) {
 			// 创建新节点
 			classify(rr, key).forEach((k, sub_rr) -> {// 把rr 进行分类：分类型若个子分类
-				if (level != keys.length - 1) {// 只要不是最后一个分类项就需要继续分类。
+				if (level != final_keys.length - 1) {// 只要不是最后一个分类项就需要继续分类。
 					final var node = REC();
 					parent.add(k, node);// 生成一个中间分类节点。注意不记录分组数据。
 					pivotTable(sub_rr, final_keys, level + 1, node, evaluator);// 对分类节点继续分类。
