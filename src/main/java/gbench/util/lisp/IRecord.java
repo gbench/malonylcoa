@@ -3598,8 +3598,11 @@ public interface IRecord extends Iterable<Tuple2<String, Object>>, Comparable<IR
 					final V v = valueer.apply(x);
 					lhm.computeIfAbsent(k, _k -> new ArrayList<V>()).add(v);
 				}, (t1, t2) -> {
-					t2.forEach((k, v) -> t1.merge(k, v, (l1, l2) -> { l1.addAll(l2); return l1; }));
-				    return t1;
+					t2.forEach((k, v) -> t1.merge(k, v, (l1, l2) -> {
+						l1.addAll(l2);
+						return l1;
+					}));
+					return t1;
 				}, lhm -> { // 最终类型包装器
 					final LinkedHashMap<K, U> lhm1 = new LinkedHashMap<K, U>();
 
