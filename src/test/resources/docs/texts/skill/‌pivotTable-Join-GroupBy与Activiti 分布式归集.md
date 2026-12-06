@@ -94,51 +94,66 @@ final Function<List<IRecord>, U> evaluator) {
 
 其实，大数据量的并发计算是java的forkJoin的框架稳定性。但是，我们可以把 jdbcApp给封装成流对象jdbcApps：Stream<JdbcApp> 。然后，让每个jdbcApps去给SQL服务器发布SQL，来完成远程计算。接着SQL数据库会把结果再发回到本地进行归集。另外，jdbcApps完全可以替换成另一种专用的dataApps。来调用微服务来实现并行&分布式计算。
 
-final callbacks = new HashMap<String, Consumer<IRecord>>() # 回调函数集合, 当工作节点完成返回时回调mainJdbc的回传url
+final callbacks = new ConcurrentHashMap<String, Consumer<IRecord>>() # 回调函数集合, 当工作节点完成返回时回调mainJdbc的回传url
+final var ldt = LocalDateTime.now(); # 一个默认事件的类型占位对象用来结构dbkproto，以便ctsql可以分析数据类型
 final var dbkproto = REC("id", 1, "token", UUID.randomUUID().toString(), "appname", "demoapp", "node_id", 1, "worker_id", 1, 
-  "pvtdata", REC(), "status", 1, "start_time", LocalDateTime.now(), "end_time", LocalDateTime.now(), "description", REC());
+  "pvtdata", REC(), "status", 1, "start_time", ldt, "end_time", ldt, "complete_time", ldt, "description", REC());
 this.getCollectJdbc().sqlexecute(ctsql("t_datablock", dbkproto)); # 创建缓存数据表
 final var appname = "PVTBLAPP%s".formatted(LocalDateTime.now()); // 生成appname
-
-INdarray.nd(this.tq().list()).peek(tasks -> this.prepareJdbcApps(tasks.size())) // 根据任务数量准备微服务集群资源：tasks.size()代表问题规模并非独赢服务实例数量
-.map((i, task) -> REC("id", i, "taskId", task.getId())).parallel().forEach(r -> { // 分配任务
-  final var workerId = i; # 把工作者编号绑定为序列号从0开始
-  final var workerJdbc = this.getJdbcApp(REC("workerId", workerId)); // 获得jdbc资源服务
-  final var startTime = LocalDateTime.now(); # 下达任务的开始时间
-  final var dbkrb = IRecord.rb("appname,token,node_id,worker_id,status,pvtdata,start_time,end_time"); # 分区结果记录构建器
-  final var token0 = UUID.randomUUID().toString(); # 任务派发token, 随机Id，用于识别标识有效任务的口令号，避免已被拒绝断定死亡的阶段重新服务重传结果！
+BiConsumer<INdarray<Task>, JdbcApps> taskDistributor = (tasknd, jdbcApps) -> tasknd.stream() 
+  .map((i, task) -> REC("id", i, "taskId", task.getId())).parallel().forEach(r -> { // 分配任务
+    final var taskId = r.i4(taskId);
+    final var workerId = i; # 把工作者编号绑定为序列号从0开始
+    final var workerJdbc = jdbcApps.getJdbc(REC("workerId", workerId)); // 获得jdbc资源服务
+    final var startTime = LocalDateTime.now(); # 下达任务的开始时间
+    final var dbkrb = IRecord.rb("appname,token,node_id,worker_id,status,pvtdata,start_time,end_time,complete_time,description"); # 分区结果记录构建器
+    final var token0 = UUID.randomUUID().toString(); # 任务派发token, 随机Id，用于识别标识有效任务的口令号，避免已被拒绝断定死亡的阶段重新服务重传结果！
   
-  workerJdbc.post(msvc_pvtbl_endpoint, REC("dbname", dbname, "token", token0))
-    .thenAccept(e -> { # 登记完成回调: msvc_pvtbl_endpoint完成后再把结果推回！
-      callbacks.put("%s[%s]".formatted(appname, workerId), result -> { # 加入回调
-        final var pvtdata = result.rec("pvtdata").json(); // 提取运算结构
-        final var status = result.bool("status"); // 执行状态
-        final var nodeId = result.str("nodeId"); // 计算节点Id
-        final var endTime = result.ldt("endTime"); // 节点计算结束时间（节点提交子成果时间）
-        final var completeTime = LocalDateTime.now(); // 任务完成时间(worker线程体提交任务时间：相当为worker线程委托计算节点完成计算任务）
-        final var token1 = result.str("token"); // 节点回传token
-        final var description = REC("token", token0, "message", "任务执行成功！"); # 增加一个说明项目，方便dashboard时候状态展示 (woker可以把之执行近况写于此)
-        if(status && Objects.equals(token0, token1)) { # 任务完成状态
-          final var dbkrec = dbkrb.get(appname, token, nodeId, workerId, status, pvtdata, startTime, endTime, completeTime, description); // 准备数据区块结果记录
-          this.getCollectJdbc().sqlexecute(insql("t_datablock", dbkrec));  // 写入归集数据库，这一步最好在workerJdbc中完成，在此表示只是为了演示子成果的汇报演示
-          // 这才是关键其实activiti关系的只有工作节点返回的workerId以及执行状态！它需要根据status断定是否重新派发对应的dbname!
-          this.rt().completeTask(taskId, result.filter("dbname,complete_time")); // 完成任务
-        } else { //  任务执行失败！
-          log.warn("结果无效此次任务执行失败:%s, [status:%s, token0:%s, token1:%s]".formatted(result.str("error"), status, token0, token1));
-        } # if
-      }); # put
-  }); # thenAccept
+    callbacks.put("%s[%s]".formatted(appname, workerId), result -> { # 登记完成回调: msvc_pvtbl_endpoint完成后再把结果推回！
+      final var pvtdata = result.rec("pvtdata").json(); // 提取运算结构
+      final var status = result.bool("status"); // 执行状态
+      final var nodeId = result.str("nodeId"); // 计算节点Id
+      final var endTime = result.ldt("endTime"); // 节点计算结束时间（节点提交子成果时间）
+      final var completeTime = LocalDateTime.now(); // 任务完成时间(worker线程体提交任务时间：相当为worker线程委托计算节点完成计算任务）
+      final var token1 = result.str("token"); // 节点回传token
+      final var description = REC("token", token0, "message", "任务执行成功！"); # 增加一个说明项目，方便dashboard时候状态展示 (woker可以把之执行近况写于此)
+      if(status && Objects.equals(token0, token1)) { # 任务完成状态
+        final var dbkrec = dbkrb.get(appname, token, nodeId, workerId, status, pvtdata, startTime, endTime, completeTime, description); // 准备数据区块结果记录
+        this.getCollectJdbc().sqlexecute(insql("t_datablock", dbkrec));  // 写入归集数据库，这一步最好在workerJdbc中完成，在此表示只是为了演示子成果的汇报演示
+        // 这才是关键其实activiti关系的只有工作节点返回的workerId以及执行状态！它需要根据status断定是否重新派发对应的dbname!
+        this.rt().completeTask(taskId, REC("workerId", workerId, "appname", appname, "dbname", dbname, "completeTime", completeTime)); // 完成任务
+      } else { //  任务执行失败！
+        log.warn("结果无效此次任务执行失败:%s, [status:%s, token0:%s, token1:%s]".formatted(result.str("error"), status, token0, token1));
+      } # if
+    }); # put 登记回调任务
 
-}); # forEach
+    workerJdbc.post(msvc_pvtbl_endpoint, REC("appname", appname, "dbname", dbname, "token", token0, "workerId", workerId))
+      .thenAccept(e -> {  # 节点任务发布后的结果返回
+        log.info("任务%s[%s] 派发完成:%s ".formatted(appname, workerId, e))
+      }); # thenAccept
+  }); # forEach
+
+final var tasknd = INdarray.nd(this.tq().list()); // 创建一个task向量
+// 根据任务数量准备微服务集群资源：tasks.size()指代表问题规模，并非对应服务实例数量
+this.prepareJdbcApps(tasknd).acceptThen(jdbcApps -> { # 筹备集权计算资源
+   taskDistributor.accept(tasknd, jdbcApps); // 任务发布
+});
 
 @RequestMapping("/mainjdbc")
 @RestController
 MainJdbcController {
+  @Autowired @Qualifier(callbacks)
+  final <String, Consumer<IRecord>> callbacks = new ConcurrentHashMap<>(); 
+
   // mainJdbc主程序的任务完成的回调Controller。
   @RequestMapping("complete")
   IRecord complete(final IRecord result) {
-    callbacks.computeIfPresent("%s[%s]".formatted(result.str("appname"), result.str("worker_id")) (k, callback -> callback.accept(result)));
+    final var key = "%s[%s]".formatted(result.str("appname"), result.str("workerId"))
+    final var callback = callbacks.remove(key);
+    if (callback != null) callback.accept(result);
+    callbacks.remove(key)
   }
+
 } // MainJdbcController
 
 网络延迟与序列化开销： 其实这个问题可以通过Activiti 来处理，也就是jdbcApps只发任务，但是并不等待归集。它（mainJdbc）只是启动一个归集流程：forkJonProcess, 每个微服务运行一个每个pivotTable逻辑【workerJdbc.post(msvc_pvtbl_endpoint, REC("dbname", dbname)))】，最后通过completeTask去通知流程引擎，触发【join<mainJdbc.pivotTable(execution)>/S 】的ServiceTask方式来进行主动归集。
