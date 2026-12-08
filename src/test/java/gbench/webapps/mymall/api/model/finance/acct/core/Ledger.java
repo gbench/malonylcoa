@@ -105,7 +105,7 @@ public class Ledger {
 					.toList(); // 倒轧指令BL的计算位置最为靠后，且在一组日记账中只能有一个倒轧指令
 			final var handlers = new ArrayList<Function<IJournalSession, IRecord>>(drcrs.size());
 
-			for (final var drcr : drcrs) { // 窥基策略的处理
+			for (final var drcr : drcrs) { // 会计策略的处理
 				final var acctdfm = policy.dfm(drcr, sess::getAccount); // 获取记账在分录科目指令drcr下的会计账户
 				for (final var acct : acctdfm.rows()) { // 依次处理各个记账
 					handlers.add(drcr_handler(drcr, acct)); // 科目指令&账户处理器
