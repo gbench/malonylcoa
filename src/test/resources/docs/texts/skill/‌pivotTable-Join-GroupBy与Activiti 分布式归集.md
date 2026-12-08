@@ -113,9 +113,9 @@ final Function<List<IRecord>, U> evaluator) {
 final callbacks = new ConcurrentHashMap<String, Consumer<IRecord>>() # 回调函数集合, 当工作节点完成返回时回调mainJdbc的回传url, 注入spring上下文
 
 // 派单侧
-final var ldt = LocalDateTime.now(); # 一个默认事件的类型占位对象用来结构dbkproto，以便ctsql可以分析数据类型
+final var ldt = LocalDateTime.now(); // 一个默认事件的类型占位对象用来结构dbkproto，以便ctsql可以分析数据类型
 final var dbkproto = REC("id", 1, "token", UUID.randomUUID().toString(), "appname", "demoapp", "node_id", 1, "worker_id", 1, 
-  "pvtdata", REC(), "status", 1, "start_time", ldt, "end_time", ldt, "complete_time", ldt, "description", REC()); # 归集数据缓存表的基础结构
+  "pvtdata", REC(), "status", 1, "start_time", ldt, "end_time", ldt, "complete_time", ldt, "description", REC()); // 归集数据缓存表的基础结构
 final var collectJdbc = this.getCollectJdbc(); # 归集数据源的jdbc对象
 collectJdbc.sqlexecute(ctsql("t_datablock", dbkproto)); # 创建归集数据缓存表
 final var appname = "PVTBLAPP%s".formatted(LocalDateTime.now()); // 生成appname
@@ -162,8 +162,8 @@ this.prepareJdbcApps(tasknd).acceptThen(jdbcApps -> { # 筹备集权计算资源
 @RequestMapping("/mainjdbc")
 @RestController
 MainJdbcController {
-  @Autowired @Qualifier(callbacks)
-  final <String, Consumer<IRecord>> callbacks = new ConcurrentHashMap<>(); 
+  @Autowired @Qualifier("callbacks")
+  final Map<String, Consumer<IRecord>> callbacks = new ConcurrentHashMap<>(); 
 
   // mainJdbc主程序的任务完成的回调Controller。
   @RequestMapping("complete")
