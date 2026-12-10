@@ -246,7 +246,7 @@ is.bare <- function(e) {
 #' @param con  可选数据库连接，给出时由驱动转义
 #' @return 表数据插入SQL
 insql <- function(dfm, tbl, con = NULL) {
-  tbl <- if (missing(tbl)) deparse(substitute(dfm)) else tbl # 提取数据表名
+  tbl <- if (missing(tbl)) deparse(substitute(dfm)) else substitute(tbl) # 提取数据表名
   # 列名逐个引号化且不拆分（列名里的点属于名字本身），顺带避免 desc/order 等关键字冲突
   keys <- names(dfm) |> sqlident(con = con) |> paste(collapse = ", ")
   values <- dfm |> lapply(\(e) {
@@ -268,6 +268,7 @@ insql <- function(dfm, tbl, con = NULL) {
 #' @param pk  数据主键
 #' @param con 可选数据库连接，给出时由驱动转义
 upsql <- function(dfm, tbl, pk = "id", con = NULL) {
+  tbl <- if (missing(tbl)) deparse(substitute(dfm)) else substitute(tbl) # 提取数据表名
   nms <- names(dfm) # 提取各个数据列名
   idx <- match(pk, nms) # 主键pk在名称nms中的索引位置
   stopifnot("dfm的名称nms中必须包含主键名pk" = !is.na(idx)) # pk名字的有效性检测
