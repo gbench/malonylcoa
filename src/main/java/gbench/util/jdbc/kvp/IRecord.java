@@ -10797,6 +10797,26 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	};
 
 	/**
+	 * 把一个数据对象转换为Integer
+	 */
+	Function<Object, Integer> obj2int = obj -> {
+		if (obj instanceof Integer)
+			return (Integer) obj;
+		Number num = (Number) Double.parseDouble(obj.toString());
+		return Optional.ofNullable(num).map(Number::intValue).orElse(null);
+	};
+
+	/**
+	 * 把一个数据对象转换为Integer
+	 */
+	Function<Object, Long> obj2lng = obj -> {
+		if (obj instanceof Long)
+			return (Long) obj;
+		Number num = (Number) Double.parseDouble(obj.toString());
+		return Optional.ofNullable(num).map(Number::longValue).orElse(null);
+	};
+
+	/**
 	 * 把一个键值对的数据转换成一个数字的类型
 	 */
 	Function<KVPair<String, ?>, Number> kv2num = (kv) -> obj2num.apply(kv.value());
