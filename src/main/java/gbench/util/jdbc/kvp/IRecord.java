@@ -10807,7 +10807,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	};
 
 	/**
-	 * 把一个数据对象转换为Integer
+	 * 把一个数据对象转换为Long
 	 */
 	Function<Object, Long> obj2lng = obj -> {
 		if (obj instanceof Long)
