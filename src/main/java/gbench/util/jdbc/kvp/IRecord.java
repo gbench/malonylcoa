@@ -6176,7 +6176,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 返回idx 列索引位置的列数据:列表
+	 * 返回idx列索引位置的列数据:流
 	 * 
 	 * @param <T> 列的元数据类型
 	 * @param <U> 返回值变换后的列的类型
@@ -6189,7 +6189,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 返回idx 列索引位置的列数据:列表
+	 * 返回idx列索引位置的列数据:列表
 	 * 
 	 * @param <T> 列的元数据类型
 	 * @param <U> 返回值变换后的列的类型
@@ -6203,7 +6203,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 
 	/**
 	 * 
-	 * 返回idx 位置的列元素集合：：强制转换为targetClass 的类型
+	 * 返回idx位置的列元素集合:强制转换为targetClass的类型
 	 * 
 	 * 类型采用强制转换，因此可能会出现不同列之间的类型不一致的风险，使用时候需要注意。这一部分需要在编程中给注意与防范。<br>
 	 * 类库设置不予考虑。<br>
@@ -6218,7 +6218,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 返回idx 位置的列元素集合
+	 * 返回idx位置的列元素集合
 	 * 
 	 * @param idx 列名索引，从0开始
 	 * @return idx 所标识的列(key)的元素集合
@@ -6228,7 +6228,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 提取columnName 所在的列数据列表
+	 * 提取key所在的列数据:流
 	 * 
 	 * @param <T> 列的元数据类型
 	 * @param <U> 返回值变换后的列的类型
@@ -6242,7 +6242,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 提取columnName 所在的列数据列表
+	 * 提取key所在的列数据列表
 	 * 
 	 * @param <T> 列的元数据类型
 	 * @param <U> 返回值变换后的列的类型
