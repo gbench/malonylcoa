@@ -640,6 +640,16 @@ public interface INdarray<V> extends Comparable<INdarray<V>>, Iterable<V>, IStre
 	}
 
 	/**
+	 * 数据随机洗牌
+	 * 
+	 * @return 数据随机洗牌
+	 */
+	default INdarray<V> shuffle() {
+		return this.map(e -> Tuple2.of(Math.random(), e)).sorted((a, b) -> a._1.compareTo(b._1)).map(Tuple2::_2)
+				.collect(INdarray.ndclc());
+	}
+
+	/**
 	 * 相对索引访问 <br>
 	 * 检查所索引并运行
 	 *
