@@ -6184,6 +6184,19 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @param t2u 列值转换函数:t-&gt;u
 	 * @return idx 所标识的列(key)的经过t2u变换后的元素集合
 	 */
+	default <T, U> Stream<U> columnS(final Integer idx, final Function<T, U> t2u) {
+		return this.columnS(this.keyOfIndex(idx), t2u);
+	}
+
+	/**
+	 * 返回idx 列索引位置的列数据:列表
+	 * 
+	 * @param <T> 列的元数据类型
+	 * @param <U> 返回值变换后的列的类型
+	 * @param idx 列名索引，从0开始
+	 * @param t2u 列值转换函数:t-&gt;u
+	 * @return idx 所标识的列(key)的经过t2u变换后的元素集合
+	 */
 	default <T, U> List<U> column(final Integer idx, final Function<T, U> t2u) {
 		return this.lla(idx, t2u);
 	}
@@ -6212,6 +6225,20 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 */
 	default List<Object> column(final Integer idx) {
 		return this.lla(idx, e -> e);
+	}
+
+	/**
+	 * 提取columnName 所在的列数据列表
+	 * 
+	 * @param <T> 列的元数据类型
+	 * @param <U> 返回值变换后的列的类型
+	 * @param key 列名：这是对lla的别名
+	 * @param t2u 列值转换函数 t-&gt;u
+	 * @return key 所标识的列(key)的经过t2u变换后的元素集合
+	 */
+	default <T, U> Stream<U> columnS(final String key, final Function<T, U> t2u) {
+		return Optional.ofNullable(this.column(key, t2u)) //
+				.map(e -> e.stream()).orElse(Stream.empty());
 	}
 
 	/**
