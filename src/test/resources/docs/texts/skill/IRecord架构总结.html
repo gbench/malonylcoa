@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRecord 编程架构 · 一页纸总结</title>
+<style>
+  :root{
+    --ink:#1a1f2b; --sub:#5b6577; --line:#e3e7ef; --bg:#f6f8fb;
+    --accent:#2f6df6; --accent2:#0ea5a5; --warn:#e8590c; --ok:#2f9e44;
+    --card:#ffffff; --code:#0b1220; --codec:#d6e2ff; --soft:#eef3ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,"Segoe UI","WenQuanYi Micro Hei","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:var(--bg); line-height:1.6; padding:28px 16px;
+  }
+  .page{max-width:1080px;margin:0 auto}
+  header{text-align:center;margin-bottom:18px}
+  .kicker{font-size:12px;letter-spacing:3px;color:var(--accent);font-weight:700}
+  h1{font-size:26px;margin:6px 0 8px;letter-spacing:.5px}
+  .lede{color:var(--sub);font-size:14px;max-width:820px;margin:0 auto}
+  .lede b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;box-shadow:0 1px 2px rgba(20,30,60,.04)}
+  .card h3{font-size:14px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--soft);color:var(--accent)}
+  .tag.g{background:#e6f7ee;color:var(--ok)}
+  .tag.o{background:#fff1e6;color:var(--warn)}
+  .full{grid-column:1/-1}
+  /* 内核公式 */
+  .core{background:linear-gradient(135deg,#0b1220,#101a33);color:#eaf1ff;border-radius:12px;padding:18px;text-align:center}
+  .fx{font-family:"SF Mono",Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:2px;color:#7fb0ff;margin:4px 0 10px}
+  .fx small{font-size:13px;color:#8ea3c8;font-weight:400;letter-spacing:0}
+  .vars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;text-align:left}
+  .v{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px}
+  .v b{color:#7fb0ff;font-family:monospace}
+  .v span{color:#b9c6e0;font-size:12.5px}
+  .rules{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+  .rule{font-size:12px;background:rgba(127,176,255,.12);border:1px solid rgba(127,176,255,.25);color:#cfe0ff;padding:4px 10px;border-radius:20px}
+  /* 对比表 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);font-size:12px;color:var(--accent)}
+  td:first-child{color:var(--sub);font-weight:600;width:24%}
+  .old{color:#c03a2b}.new{color:var(--ok)}
+  /* 三层类型 */
+  .layers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .layer{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fbfcfe}
+  .layer h4{font-size:12.5px;margin-bottom:6px}
+  .layer p{font-size:12px;color:var(--sub)}
+  .layer .who{font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px;background:var(--soft);color:var(--accent)}
+  /* 优缺点 */
+  .pros li,.cons li{font-size:12.5px;list-style:none;padding:5px 0 5px 18px;position:relative}
+  .pros li:before{content:"✓";color:var(--ok);position:absolute;left:0;font-weight:700}
+  .cons li:before{content:"!";color:var(--warn);position:absolute;left:2px;font-weight:700}
+  /* 速答卡 */
+  .qa{border-left:3px solid var(--accent);padding:4px 0 4px 12px;margin:9px 0}
+  .qa .q{font-size:12.5px;font-weight:700;color:var(--ink)}
+  .qa .a{font-size:12px;color:var(--sub)}
+  /* 边界表 */
+  .err td:first-child{width:30%}
+  /* 收口 */
+  .closing{background:linear-gradient(135deg,#eef5ff,#eafaf7);border:1px solid #d5e6ff;border-radius:12px;padding:16px;text-align:center;font-size:13.5px}
+  .closing b{color:var(--accent)}
+  .lisp{font-size:12px;color:var(--sub);margin-top:8px}
+  .foot{text-align:center;color:#9aa4b8;font-size:11px;margin-top:16px}
+  code{font-family:monospace;background:#eef2f8;padding:1px 5px;border-radius:4px;font-size:11.5px;color:#c03a2b}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}.vars{grid-template-columns:1fr}.layers{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="kicker">ARCHITECTURE ONE-PAGER</div>
+    <h1>IRecord 编程架构 · 一页纸总结</h1>
+    <p class="lede">不是“弱类型的 Map 包装”，而是 <b>Lisp 思想在企业会计场景的工程化变体</b>——
+    把类型安全从“焊在业务对象上”改成“挂在访问方法上”，让业务对象<b>可以不存在</b>。看着像不安全，其实是灵活。</p>
+  </header>
+
+  <!-- 内核 F(X) -->
+  <div class="card full core">
+    <h3 style="justify-content:center;color:#cfe0ff">内核 · 语义 = F(X)</h3>
+    <div class="fx">语义 = F(X) <small>／ 语义是关系，不是属性</small></div>
+    <div class="vars">
+      <div class="v"><b>X</b> · 数据<br><span>表 / 行 / IRecord，纯内容、无语义、无结构身份</span></div>
+      <div class="v"><b>F</b> · 类型+算法<br><span>dbl/bdc/lng/str/num/pivotTable / 查表解释器，纯解读、无状态</span></div>
+      <div class="v"><b>F(X)</b> · 应用<br><span>语义在应用的那一刻才浮现——“数据即逻辑”的精确含义</span></div>
+    </div>
+    <div class="rules">
+      <span class="rule">换 X 不换 F → 改内容逻辑不动（改动不传播）</span>
+      <span class="rule">换 F 不换 X → 换视角数据不动</span>
+      <span class="rule">传统架构 = 把 F·X 焊进一个对象（一改全动）</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 左右对比 -->
+    <div class="card">
+      <h3><span class="tag">对比</span> 传统 POJO vs IRecord</h3>
+      <table>
+        <tr><th>维度</th><th>传统（焊死）</th><th>IRecord（分离）</th></tr>
+        <tr><td>类型绑在哪</td><td class="old">字段名</td><td class="new">访问方法</td></tr>
+        <tr><td>结构身份</td><td class="old">建 class 承载</td><td class="new">透视时浮现</td></tr>
+        <tr><td>树 / 表</td><td class="old">两种结构</td><td class="new">只有表，树是视角</td></tr>
+        <tr><td>改规则</td><td class="old">改类型→全链路</td><td class="new">插一行数据</td></tr>
+        <tr><td>语义锚点</td><td class="old">焊进类型</td><td class="new">外移到领域模型</td></tr>
+        <tr><td>内核体量</td><td class="old">随业务膨胀</td><td class="new">16 行撑复杂业务</td></tr>
+      </table>
+    </div>
+
+    <!-- 三层类型安全 -->
+    <div class="card">
+      <h3><span class="tag g">类型安全</span> 三层分摊（严格性不降）</h3>
+      <div class="layers">
+        <div class="layer"><span class="who">编译期</span><h4>访问层</h4><p>dbl/bdc/lng/str 返回类型锁死；归约不了返 null/opt。编程语言负责。</p></div>
+        <div class="layer"><span class="who">schema</span><h4>存储层</h4><p>INT/VARCHAR(n) 管形状长度，写入即校验。数据库负责。</p></div>
+        <div class="layer"><span class="who">领域</span><h4>语义层</h4><p>字段到底什么意思——故意不接管，锚在会计恒等式。</p></div>
+      </div>
+      <p style="font-size:12px;color:var(--sub);margin-top:10px">
+      关键机制 <code>num()</code> 归约链：Number 直通 / Date→epoch / Boolean→1,0 / 其他 parseDouble 失败返 null。
+      <b>归约成功 ≠ 语义正确</b>——后者永远是使用者的认知责任。</p>
+      <p style="font-size:12px;color:var(--ink);margin-top:8px;font-weight:600">
+      ⇒ 不是不安全，是灵活到看起来像不设防（万能转换头，不替你判断“该不该插这个孔”）。</p>
+    </div>
+
+    <!-- 优缺点 -->
+    <div class="card">
+      <h3><span class="tag g">优点</span> / <span class="tag o">代价</span></h3>
+      <ul class="pros">
+        <li>演化半径极小——多为改一行数据或换方法</li>
+        <li>规则外置彻底——换准则 = 换表</li>
+        <li>内核极小——16 行跑通双边头寸+FIFO/LIFO+试算平衡</li>
+        <li>对变更极度开放——加维度=插数据</li>
+      </ul>
+      <ul class="cons" style="margin-top:6px">
+        <li>唯一净代价：字段无编译期身份 → 上手/可发现性略高（非正确性问题）</li>
+        <li>伪代价已剔除：拼写/下标/缺失靠约定 = 所有语言共有，非范式债务</li>
+      </ul>
+      <p style="font-size:11.5px;color:var(--sub);margin-top:8px">可治理：金额统一走 bdc、映射表启动断言、键名规范+契约测试。</p>
+    </div>
+
+    <!-- 认知 vs 逻辑错误边界 -->
+    <div class="card">
+      <h3><span class="tag o">边界</span> 架构管到哪</h3>
+      <table class="err">
+        <tr><th>类型</th><th>例子 / 归属</th></tr>
+        <tr><td>认知问题</td><td>dbl 忘转 bdc 丢精度 → <b>纪律</b>（值得救）</td></tr>
+        <tr><td>逻辑错误</td><td>i4(acctnum)+ldt(amount) → <b>领域+人脑</b>（意图本身错）</td></tr>
+      </table>
+      <p style="font-size:12px;color:var(--sub);margin-top:8px">
+      acctnum（记到哪/路由）与 amount（记多少/量值）在复式记账里不可互换——“科目号当金额算”没有语义入口，
+      不是算错，是<b>不存在</b>；写代码/review 时即排除。</p>
+      <p style="font-size:12px;color:var(--ink);font-weight:600;margin-top:6px">
+      ⇒ 架构保证“意图正确时类型对”，领域保证“读哪个 key”，人保证“意图合理”。</p>
+    </div>
+
+    <!-- 速答卡 -->
+    <div class="card full">
+      <h3><span class="tag">速答</span> 评审三类质疑 · 标准应答</h3>
+      <div class="qa"><div class="q">“这不就是没建模 / 弱类型？”</div>
+        <div class="a">建模了，建在数据结构+解释执行层；类型严格性与 POJO 同级，只是绑在访问方法而非字段名。</div></div>
+      <div class="qa"><div class="q">“double 算钱不是 bug 吗 / 读错类型不危险？”</div>
+        <div class="a">取值方法选错而已，dbl→bdc 一行；科目号当金额是逻辑错误，领域模型已排除，非架构问题。</div></div>
+      <div class="qa"><div class="q">“硬编码科目、pivotTable 名不副实？”</div>
+        <div class="a">科目可抽映射表；pivotTable 不给 toTree 是刻意——树是透视视角非实体，名字比 toTree 更诚实。</div></div>
+    </div>
+  </div>
+
+  <!-- 收口 -->
+  <div class="closing full" style="margin-top:14px">
+    <b>总纲</b>　传统架构把数据/类型/算法/语义焊进“业务对象”，一改全动；IRecord 劈成两个独立系统
+    （数据一套 + 类型算法一套），中间只留 <code>key+访问方法</code> 一条窄缝，语义整体外移到领域模型。
+    缝窄→改动不传播，语义外移→业务对象可不存在，两层各纯→内核小到 16 行撑复杂业务。<b>简单是地基换来的，不是省出来的。</b>
+    <div class="lisp">思想谱系：Lisp 的工程化变体 —— “一切皆列表”↔“一切皆 IRecord”；<code>eval</code> 是 F，<code>pivotTable</code>/查表解释器也是 F。
+    刻意收敛：F 不数据化（不玩宏/eval，要稳要审计）、类型安全压到访问层。</div>
+  </div>
+
+  <div class="foot">IRecord 编程架构 · 一页纸总结 · 语义 = F(X)</div>
+</div>
+</body>
+</html>
