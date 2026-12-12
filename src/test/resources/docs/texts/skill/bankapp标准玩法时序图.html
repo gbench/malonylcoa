@@ -81,6 +81,10 @@
   table.map td.k{color:var(--netty);white-space:nowrap;font-weight:600}
   table.map tr.hl td{background:#141b26}
   table.map tr.hl td.k{color:var(--r)}
+  .specwrap{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}
+  table.map.spec td.k{color:var(--json);font-size:11px}
+  table.map.spec code{font-size:10.5px}
+  @media(max-width:860px){.specwrap{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -321,8 +325,58 @@
       "一 app 一库"不是规范而是<b>物理隔离</b>——<code>t_user</code> 跨实例查不到的报错即隔离生效证据。
     </div>
     <div class="kv">
-      <b>代价</b>：运维面完全在他的 R 工作台里——硬编码路径、写死端口、<code>123456</code> 密码。
-      缺的不是功能，是把<b>控制面从个人 REPL 提成正式 CLI</b>。
+      <b>代价</b>：运维面全在 <code>nc</code> + 个人 R 工作台里——硬编码路径、写死端口、<code>123456</code> 密码。
+      缺的不是功能（<b><code>nc localhost 10100</code> 本身就是他的 CLI</b>，裸 JSON 即界面），是可分发、可复现的<b>声明式清单</b>。
+    </div>
+  </div>
+
+  <!-- ============ deploy spec 字段映射 ============ -->
+  <div class="card">
+    <h2>create 的 JSON = 一份 docker deploy spec <span class="tag">字段级对照</span></h2>
+    <div class="sub" style="margin-bottom:14px">
+      他没写 YAML —— 因为 <b style="color:var(--json)">JSON-over-socket 本来就是他的 wire format</b>，清单直接拿协议当载体。
+      <code>create</code> = 提交部署清单（<code>docker create</code>）· <code>start</code> = <code>docker start</code> · <code>execute</code> = <code>docker exec</code>
+    </div>
+
+    <div class="specwrap">
+    <table class="map spec">
+      <thead><tr><th>create.conf 字段</th><th>容器语义</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td class="k">appname</td><td>image / chart 名</td><td><code>"MyBankApp"</code> = 模板名 = 镜像名</td></tr>
+        <tr><td class="k">tplfile</td><td><b>Dockerfile / 镜像源</b></td><td><code>….template</code> 渲染即 build，不可变</td></tr>
+        <tr class="hl"><td class="k">RESOURCE_HOME</td><td><b>ARG（渲染期变量）</b></td><td>带 <code>%s</code> 占位，build 时才定型 = 不可变基础设施</td></tr>
+        <tr><td class="k">H2_DB_PORT</td><td><b>containerPort</b></td><td><code>9107</code> / <code>9108</code>，一实例一端口</td></tr>
+        <tr><td class="k">MYSQL_DB_PORT</td><td>外部依赖端口</td><td><code>3309</code> 连外部 MySQL</td></tr>
+        <tr><td class="k">DB_NAME / DB_USER / DB_PWD</td><td><b>env / Secret</b></td><td>连接串注入（<code>root</code> / <code>123456</code>）</td></tr>
+        <tr><td class="k">H2_FLAG</td><td><b>volume driver</b></td><td><code>true</code>→<code>mem:</code>　<code>false</code>→<code>file:</code></td></tr>
+        <tr><td class="k">BANKDATA_FILE / ACCTDATA_FILE</td><td>init 数据（挂载）</td><td>建库即导入 <code>.xlsx</code></td></tr>
+        <tr><td class="k">SQL_FILE</td><td>init 脚本</td><td><code>sqls/mybank.sql</code> 建库即执行</td></tr>
+        <tr><td class="k">command</td><td>动词</td><td><code>create</code> / <code>start</code> / <code>execute</code> / <code>status</code> / <code>ls</code> / <code>cachedata</code></td></tr>
+        <tr><td class="k">⇨ 返回 appid</td><td><b>containerID</b></td><td><code>MyBankApp-000000</code> 自增 ≈ 短 ID</td></tr>
+      </tbody>
+    </table>
+
+    <table class="map spec">
+      <thead><tr><th>生命周期</th><th>docker / k8s</th><th>他这套</th></tr></thead>
+      <tbody>
+        <tr><td class="k">create</td><td><code>docker create</code>（建而不跑）</td><td>渲染模板 + 分配 appid/端口/库，<b>不启动</b></td></tr>
+        <tr><td class="k">start</td><td><code>docker start &lt;id&gt;</code></td><td><code>start appid MyBankApp-000000</code></td></tr>
+        <tr><td class="k">exec</td><td><code>docker exec</code></td><td><code>execute / sqlquery|sqlexecute</code></td></tr>
+        <tr><td class="k">ps / inspect</td><td><code>docker ps</code> / <code>inspect</code></td><td><code>ls</code> / <code>status</code></td></tr>
+        <tr><td class="k">port-forward</td><td><code>kubectl port-forward</code></td><td><code>app_init(9107)</code> 直连 H2</td></tr>
+        <tr><td class="k">CLI</td><td><code>docker</code> / <code>kubectl</code></td><td><b><code>nc localhost 10100</code></b> —— 协议即界面，不另立 CLI</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="kv">
+      <b>两阶段对齐</b>：他把 <code>create</code> / <code>start</code> 拆成两步，跟 docker 的 <code>create</code>+<code>start</code>（而非 <code>run</code> 一把梭）语义一致 ——
+      不是巧合，是同一套生命周期模型的自然收敛。
+    </div>
+    <div class="kv">
+      <b>边界</b>：他的 "image" 不是只读层叠文件系统，而是<b>模板渲染 + ClassLoader 加载</b>；
+      "容器" = ClassLoader 隔离域 + 一条 JDBC 连接。隔离强度只到 JVM 类型空间，不到 OS namespace ——
+      这也解释了他为何"抄两遍不抽接口"：<b>容器边界在他那儿是模板实例，不是抽象层</b>，抽接口反而是给 transient 的东西立名。
     </div>
   </div>
 
