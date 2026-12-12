@@ -11,6 +11,7 @@ import java.util.function.Consumer;
  */
 @FunctionalInterface
 public interface ExceptionalConsumer<T> {
+
 	/**
 	 * 数据消费函数
 	 * 
@@ -18,6 +19,24 @@ public interface ExceptionalConsumer<T> {
 	 * @throws Exception 异常
 	 */
 	void accept(final T t) throws Exception;
+
+	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalConsumer<T> onError(final ExceptionalConsumer<E> error_handler) {
+		return t -> {
+			try {
+				this.accept(t);
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+		};
+	}
 
 	/**
 	 * 没有异常版本

@@ -24,6 +24,26 @@ public interface ExceptionalBiFunction<T, U, V> {
 	V apply(final T t, final U u) throws Exception;
 
 	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalBiFunction<T, U, V> onError(final ExceptionalConsumer<E> error_handler) {
+		return (t, u) -> {
+			V v = null;
+			try {
+				v = this.apply(t, u);
+			} catch (Exception e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+			return v;
+		};
+	}
+
+	/**
 	 * 不抛异常版本
 	 * 
 	 * @param <T>

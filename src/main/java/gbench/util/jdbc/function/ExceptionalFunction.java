@@ -12,6 +12,7 @@ import java.util.function.*;
  */
 @FunctionalInterface
 public interface ExceptionalFunction<T, U> {
+
 	/**
 	 * 函数调用函数
 	 * 
@@ -39,6 +40,26 @@ public interface ExceptionalFunction<T, U> {
 	 */
 	default <V> ExceptionalFunction<T, V> andThen(final ExceptionalFunction<U, V> f) {
 		return t -> f.apply((this.apply(t)));
+	}
+
+	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalFunction<T, U> onError(final ExceptionalConsumer<E> error_handler) {
+		return t -> {
+			U u = null;
+			try {
+				u = this.apply(t);
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+			return u;
+		};
 	}
 
 	/**

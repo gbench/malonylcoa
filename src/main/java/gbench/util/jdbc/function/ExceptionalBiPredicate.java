@@ -23,7 +23,28 @@ public interface ExceptionalBiPredicate<T, U> {
 	Boolean test(final T t, final U u) throws Exception;
 
 	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalBiPredicate<T, U> onError(final ExceptionalConsumer<E> error_handler) {
+		return (t, u) -> {
+			Boolean b = null;
+			try {
+				b = this.test(t, u);
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+			return b;
+		};
+	}
+
+	/**
 	 * 没有异常版本
+	 * 
 	 * @return
 	 */
 	default BiPredicate<T, U> noexcept() {

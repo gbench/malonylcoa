@@ -11,7 +11,44 @@ import java.util.function.Function;
  * @author xuqinghua
  */
 public interface SQLExceptionalFunction<T, U> {
+
+	/**
+	 * 
+	 * @param t
+	 * @return
+	 * @throws SQLException
+	 */
 	U apply(final T t) throws SQLException;
+
+	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	default SQLExceptionalFunction<T, U> onError(final ExceptionalConsumer<Exception> error_handler) {
+		return t -> {
+			U u = null;
+			try {
+				u = this.apply(t);
+			} catch (SQLException e) {
+				try {
+					error_handler.accept(e);
+				} catch (Exception e1) {
+					e1.printStackTrace();
+				}
+				throw e;
+			} catch (Exception e) {
+				try {
+					error_handler.accept(e);
+				} catch (Exception e1) {
+					e1.printStackTrace();
+				}
+				throw e;
+			}
+			return u;
+		};
+	}
 
 	/**
 	 * 

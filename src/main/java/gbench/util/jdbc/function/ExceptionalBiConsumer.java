@@ -21,6 +21,26 @@ public interface ExceptionalBiConsumer<T, U> {
 	void accept(final T t, final U u) throws Exception;
 
 	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalBiConsumer<T, U> onError(final ExceptionalConsumer<E> error_handler) {
+		return (t, u) -> {
+
+			try {
+				this.accept(t, u);
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+
+		};
+	}
+
+	/**
 	 * 没有异常版本
 	 * 
 	 * @return

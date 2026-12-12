@@ -21,6 +21,26 @@ public interface ExceptionalSupplier<T> {
 	T get() throws Exception;
 
 	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalSupplier<T> onError(final ExceptionalConsumer<E> error_handler) {
+		return () -> {
+			T t = null;
+			try {
+				t = this.get();
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+			return t;
+		};
+	}
+
+	/**
 	 * 没有异常版本
 	 * 
 	 * @return

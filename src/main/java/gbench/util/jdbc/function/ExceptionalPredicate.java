@@ -21,6 +21,26 @@ public interface ExceptionalPredicate<T> {
 	Boolean test(final T t) throws Exception;
 
 	/**
+	 * 
+	 * @param <V>
+	 * @param error_handler
+	 * @return
+	 */
+	@SuppressWarnings("unchecked")
+	default <E extends Throwable> ExceptionalPredicate<T> onError(final ExceptionalConsumer<E> error_handler) {
+		return t -> {
+			Boolean b = null;
+			try {
+				b = this.test(t);
+			} catch (Throwable e) {
+				error_handler.accept((E) e);
+				throw e;
+			}
+			return b;
+		};
+	}
+
+	/**
 	 * 没有异常版本
 	 * 
 	 * @return
