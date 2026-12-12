@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>bankapp-netty 标准玩法 · 双通道时序图</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#161b22; --panel2:#1c232c; --line:#2b3440;
+    --txt:#e6edf3; --muted:#8b949e; --dim:#6b7280;
+    --java:#f0a35e; --netty:#7ee787; --h2:#79c0ff; --r:#d2a8ff; --json:#ffa657; --shm:#ff7b72;
+    --accent:#58a6ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",monospace;
+    line-height:1.6;padding:28px 18px 60px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px;font-weight:700;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:18px 18px 8px;margin-bottom:20px}
+  .card h2{font-size:15px;margin:0 0 14px;color:var(--txt);display:flex;align-items:center;gap:8px}
+  .card h2 .tag{font-size:11px;color:var(--muted);font-weight:400;border:1px solid var(--line);
+    padding:2px 8px;border-radius:20px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+  .legend span{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel2)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+  /* ---- 时序图 ---- */
+  .seq{overflow-x:auto;padding-bottom:8px}
+  svg{display:block;min-width:940px;width:100%;height:auto}
+  .lane{stroke:var(--line);stroke-width:1;stroke-dasharray:4 4}
+  .lifeline{stroke:#303b48;stroke-width:1}
+  .head{font-size:12px;font-weight:700}
+  .box{fill:var(--panel2);stroke:var(--line);stroke-width:1;rx:6}
+  .msg{stroke:var(--accent);stroke-width:1.4;fill:none}
+  .msg.ret{stroke:#3fb950;stroke-dasharray:5 3}
+  .msg.self{stroke:#8957e5}
+  .msg.jdbc{stroke:var(--h2)}
+  .lbl{font-size:10.5px;fill:var(--txt)}
+  .lbl.mut{fill:var(--muted)}
+  .arrow{fill:var(--accent)}
+  .arrow.ret{fill:#3fb950}
+  .arrow.jdbc{fill:var(--h2)}
+  .note{fill:#12261a;stroke:#238636;stroke-width:1;rx:5}
+  .note.warn{fill:#2d1618;stroke:#da3633}
+  .note.txt{font-size:10px;fill:#7ee787}
+  .note.warn .txt{fill:#ff7b72}
+  .band{fill:#11202f;opacity:.5}
+  .bandt{font-size:11px;fill:#79c0ff;font-weight:700}
+  .bandc{font-size:10px;fill:#8957e5;font-weight:600;font-style:italic}
+
+  /* ---- 状态流转 ---- */
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+  .node{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:7px 11px;white-space:nowrap}
+  .node b{color:var(--java)}
+  .node .s{color:var(--netty)}
+  .arw{color:var(--dim);font-size:15px}
+  .grp{border:1px dashed var(--line);border-radius:9px;padding:10px 12px}
+  .grp .gt{font-size:11px;color:var(--muted);margin-bottom:8px}
+
+  /* ---- 高度分层 ---- */
+  .layers{display:flex;flex-direction:column;gap:0}
+  .layer{display:flex;align-items:flex-start;gap:14px;padding:12px 4px;border-left:2px solid var(--line);
+    padding-left:16px;position:relative}
+  .layer::before{content:"";position:absolute;left:-6px;top:16px;width:10px;height:10px;border-radius:50%;
+    background:var(--bg);border:2px solid var(--accent)}
+  .layer .lv{font-size:11px;color:var(--muted);min-width:74px;padding-top:2px}
+  .layer .bd{flex:1}
+  .layer .bd .t{font-size:13px;font-weight:600;margin-bottom:3px}
+  .layer .bd .d{font-size:12px;color:var(--muted)}
+  code{background:#0b0f14;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;color:#ffa657}
+  .foot{color:var(--dim);font-size:11.5px;text-align:center;margin-top:26px;line-height:1.8}
+  .kv{font-size:12px;color:var(--muted);margin-top:8px}
+  .kv b{color:var(--txt)}
+  table.map{width:100%;border-collapse:collapse;font-size:12px}
+  table.map th,table.map td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.map th{color:var(--muted);font-weight:600;font-size:11px;background:var(--panel2)}
+  table.map td.k{color:var(--netty);white-space:nowrap;font-weight:600}
+  table.map tr.hl td{background:#141b26}
+  table.map tr.hl td.k{color:var(--r)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>bankapp-netty · 标准玩法双通道时序</h1>
+  <div class="sub">一套代码，N 个隔离实例（一 app · 一端口 · 一库）；Java 起运行时，R 当控制台，JSON 与 JDBC 两条通道并存</div>
+
+  <!-- ============ 时序图 ============ -->
+  <div class="card">
+    <h2>主时序 <span class="tag">create → start → execute → status/ls</span></h2>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--r)"></i>R / nc 客户端</span>
+      <span><i class="dot" style="background:var(--netty)"></i>Netty :10100</span>
+      <span><i class="dot" style="background:var(--java)"></i>Java AppModel</span>
+      <span><i class="dot" style="background:var(--h2)"></i>H2 :9107 / :9108</span>
+      <span><i class="dot" style="background:var(--json)"></i>JSON 通道</span>
+      <span><i class="dot" style="background:var(--shm)"></i>shmfile 大数据回传</span>
+    </div>
+
+    <div class="seq">
+    <svg viewBox="0 0 940 720" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" class="arrow"/>
+        </marker>
+        <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" class="arrow ret"/>
+        </marker>
+        <marker id="aj" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" class="arrow jdbc"/>
+        </marker>
+      </defs>
+
+      <!-- 泳道标题 -->
+      <g class="head">
+        <text x="60"  y="24" fill="#d2a8ff" text-anchor="middle">R / nc</text>
+        <text x="250" y="24" fill="#7ee787" text-anchor="middle">Netty :10100</text>
+        <text x="460" y="24" fill="#f0a35e" text-anchor="middle">AppModel</text>
+        <text x="680" y="24" fill="#79c0ff" text-anchor="middle">H2 :9107</text>
+        <text x="860" y="24" fill="#ff7b72" text-anchor="middle">shmfile</text>
+      </g>
+      <!-- 生命线 -->
+      <line class="lifeline" x1="60"  y1="34" x2="60"  y2="700"/>
+      <line class="lifeline" x1="250" y1="34" x2="250" y2="700"/>
+      <line class="lifeline" x1="460" y1="34" x2="460" y2="700"/>
+      <line class="lifeline" x1="680" y1="34" x2="680" y2="700"/>
+      <line class="lifeline" x1="860" y1="34" x2="860" y2="700"/>
+      <!-- 头框 -->
+      <rect class="box" x="34"  y="34" width="52" height="20"/>
+      <rect class="box" x="222" y="34" width="56" height="20"/>
+      <rect class="box" x="434" y="34" width="52" height="20"/>
+      <rect class="box" x="654" y="34" width="52" height="20"/>
+      <rect class="box" x="840" y="34" width="40" height="20"/>
+
+      <!-- 分区带 -->
+      <rect class="band" x="8" y="60" width="924" height="150" rx="6"/>
+      <text class="bandt" x="16" y="76">① 创建 + 启动（进程内 PaaS）</text>
+      <text class="bandc" x="760" y="76">≈ docker build + run</text>
+      <rect class="band" x="8" y="222" width="924" height="196" rx="6"/>
+      <text class="bandt" x="16" y="238">② 执行 SQL（JSON 通道 / 双高度）</text>
+      <text class="bandc" x="790" y="238">≈ exec into container</text>
+      <rect class="band" x="8" y="430" width="924" height="150" rx="6"/>
+      <text class="bandt" x="16" y="446">③ 大数据回传 + 内省</text>
+      <text class="bandc" x="770" y="446">≈ volume / inspect</text>
+      <rect class="band" x="8" y="592" width="924" height="96" rx="6"/>
+      <text class="bandt" x="16" y="608">④ 开发者通道：绕过 Netty 直连 H2</text>
+      <text class="bandc" x="720" y="608">≈ kubectl port-forward</text>
+
+      <!-- ① create -->
+      <line class="msg" x1="60" y1="94" x2="250" y2="94" marker-end="url(#a)"/>
+      <text class="lbl" x="66" y="89">{"command":"create","appname","tplfile","conf…"}</text>
+      <line class="msg self" x1="250" y1="106" x2="250" y2="120"/>
+      <path class="msg self" d="M250,106 h14 v14 h-14" fill="none" stroke="#8957e5"/>
+      <text class="lbl mut" x="270" y="115">模板渲染 MyBankApp.java.template</text>
+      <line class="msg" x1="250" y1="132" x2="460" y2="132" marker-end="url(#a)"/>
+      <text class="lbl" x="256" y="127">newApp(appid 自增)</text>
+      <line class="msg" x1="460" y1="146" x2="680" y2="146" marker-end="url(#aj)"/>
+      <text class="lbl" x="466" y="141">开库 H2_DB_PORT:9107 · mem:mybank</text>
+      <line class="msg ret" x1="250" y1="168" x2="60" y2="168" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="66" y="163">appid: MyBankApp-000000</text>
+
+      <!-- start -->
+      <line class="msg" x1="60" y1="190" x2="250" y2="190" marker-end="url(#a)"/>
+      <text class="lbl" x="66" y="185">{"command":"start","appid"}</text>
+      <line class="msg ret" x1="250" y1="204" x2="60" y2="204" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="66" y="199">started → 可 app_init(9107)</text>
+
+      <!-- ② execute : sqlquery -->
+      <line class="msg" x1="60" y1="256" x2="250" y2="256" marker-end="url(#a)"/>
+      <text class="lbl" x="66" y="251">{"command":"execute","method":"sqlquery","sql"}</text>
+      <line class="msg" x1="250" y1="270" x2="460" y2="270" marker-end="url(#a)"/>
+      <text class="lbl mut" x="256" y="265">dispatch method</text>
+      <line class="msg" x1="460" y1="284" x2="680" y2="284" marker-end="url(#aj)"/>
+      <text class="lbl" x="466" y="279">JDBC query</text>
+      <line class="msg ret" x1="680" y1="298" x2="460" y2="298" marker-end="url(#ar)"/>
+      <line class="msg ret" x1="460" y1="312" x2="250" y2="312" marker-end="url(#ar)"/>
+      <line class="msg ret" x1="250" y1="326" x2="60" y2="326" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="66" y="321">{data:[…]} → as.data.frame</text>
+
+      <!-- 小 / 大 结果分支 note -->
+      <rect class="note" x="300" y="340" width="270" height="30" rx="5"/>
+      <text class="note txt" x="310" y="354">小结果：data 内联 JSON</text>
+      <text class="note txt" x="310" y="365" >sqlquery.gen → data.frame</text>
+      <rect class="note warn" x="300" y="378" width="270" height="30" rx="5"/>
+      <text class="note txt" x="310" y="392">大结果：落 shmfile</text>
+      <text class="note txt" x="310" y="403" >→ read.shm(shmfile)</text>
+
+      <!-- sqlexecute(ctsql/insql) -->
+      <line class="msg" x1="60" y1="416" x2="250" y2="416" marker-end="url(#a)"/>
+      <text class="lbl" x="66" y="411">method:"sqlexecute", sql=ctsql/insql(df)</text>
+      <line class="msg" x1="250" y1="430" x2="460" y2="430" marker-end="url(#a)"/>
+      <line class="msg" x1="460" y1="444" x2="680" y2="444" marker-end="url(#aj)"/>
+      <text class="lbl" x="466" y="439">DDL/DML → {rows,id 范围}</text>
+      <line class="msg ret" x1="680" y1="458" x2="60" y2="458" marker-end="url(#ar)"/>
+
+      <!-- ③ shmfile -->
+      <line class="msg" x1="60" y1="466" x2="250" y2="466" marker-end="url(#a)"/>
+      <text class="lbl mut" x="66" y="461">shmfile:"…/shmfile_mtcars"</text>
+      <line class="msg" x1="460" y1="480" x2="860" y2="480" marker-end="url(#a)"/>
+      <text class="lbl" x="470" y="475">write shmfile</text>
+      <line class="msg ret" x1="860" y1="496" x2="460" y2="496" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="470" y="491">{shmfile} → read.shm</text>
+      <line class="msg self" x1="250" y1="508" x2="250" y2="520"/>
+      <path class="msg self" d="M250,508 h14 v12 h-14" fill="none" stroke="#8957e5"/>
+      <text class="lbl mut" x="270" y="517">shmstats / shmclean</text>
+
+      <!-- status / ls / cachedata -->
+      <line class="msg" x1="60" y1="556" x2="250" y2="556" marker-end="url(#a)"/>
+      <text class="lbl" x="66" y="551">"status" / "ls" / "cachedata"</text>
+      <line class="msg ret" x1="250" y1="570" x2="60" y2="570" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="66" y="565">apps 表 · 键名缓存</text>
+
+      <!-- ④ 直连 H2 -->
+      <line class="msg jdbc" x1="60" y1="624" x2="680" y2="624" marker-end="url(#aj)"/>
+      <text class="lbl" x="66" y="619">app_init(9107,"mem:mybank") → JDBC 直连（绕过 Netty）</text>
+      <line class="msg self" x1="680" y1="636" x2="680" y2="648"/>
+      <path class="msg self" d="M680,636 h14 v12 h-14" fill="none" stroke="#79c0ff"/>
+      <text class="lbl mut" x="700" y="645">ctsql/insql · group_by→barplot · app_uninit()</text>
+      <line class="msg ret" x1="680" y1="660" x2="60" y2="660" marker-end="url(#ar)"/>
+      <text class="lbl mut" x="66" y="655">data.frame → 绘图 / 分析</text>
+
+      <!-- 边界提示 -->
+      <rect class="note warn" x="360" y="676" width="440" height="20" rx="5"/>
+      <text class="note txt" x="370" y="690">缓存边界：dbconfig 可删（走 appname 缓存）；appname 也删 → 不是同一个库</text>
+    </svg>
+    </div>
+  </div>
+
+  <!-- ============ 实例状态流转 ============ -->
+  <div class="card">
+    <h2>单个 app 实例的生命周期 <span class="tag">一 app · 一端口 · 一库</span></h2>
+    <div class="flow">
+      <div class="node"><b>create</b><div class="s">模板渲染 → appid 自增</div></div>
+      <div class="arw">→</div>
+      <div class="node"><b>start</b><div class="s">开 H2 · 占端口</div></div>
+      <div class="arw">→</div>
+      <div class="grp">
+        <div class="gt">execute 循环</div>
+        <div class="flow">
+          <div class="node">sqlquery</div><div class="arw">·</div>
+          <div class="node">sqlexecute</div><div class="arw">·</div>
+          <div class="node">shmfile</div>
+        </div>
+      </div>
+      <div class="arw">→</div>
+      <div class="node"><b>status / ls</b><div class="s">内省</div></div>
+      <div class="arw">→</div>
+      <div class="node"><b>cachedata</b><div class="s">缓存键名</div></div>
+    </div>
+    <div class="kv">
+      <b>隔离证明</b>：MyBankApp-000000(:9107, mybank) 建 <code>t_user</code>；
+      MyBankApp-000001(:9108, mybank_9108) <code>select * from t_user</code> → 报错"没有表 t_user"。
+      两套代码同一进程，库与端口各自隔离。
+    </div>
+  </div>
+
+  <!-- ============ 高度分层 ============ -->
+  <div class="card">
+    <h2>两种通道 = 两种高度 <span class="tag">使用者只认协议 · 开发者直戳 JDBC</span></h2>
+    <div class="layers">
+      <div class="layer">
+        <div class="lv">高度 ①</div>
+        <div class="bd">
+          <div class="t">使用者（业务架构师视角）—— 只认 <code>NettyAppsModel</code> + JSON</div>
+          <div class="d">nc / R 发 <code>{"command","method","sql"}</code>，不碰库、不碰类型。那串
+            <code>NettyAppsModel&lt;AbstractMyBankModel&lt;…&gt;&gt;</code> 泛型对他不可见 —— 正确姿态。</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="lv">高度 ②</div>
+        <div class="bd">
+          <div class="t">开发者 / 分析者视角 —— 直连 H2 JDBC</div>
+          <div class="d"><code>app_init(9107)</code> 绕过 Netty 戳 9107 端口；underlay/overlay 挂载连接；
+            <code>ctsql/insql</code> 建表插表，<code>group_by→barplot</code> 一条管道取数到图。</div>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="lv">高度 ③</div>
+        <div class="bd">
+          <div class="t">作者视角 —— 运行时本体</div>
+          <div class="d">模板渲染、端口/库分配、缓存与 shmfile 回传、MINA/Netty 双写。
+            这里的泛型体操、<code>dbDisconnect</code> 劫持、删表重建都属"地基内部"，不该漏到高度①。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 容器语义映射 ============ -->
+  <div class="card">
+    <h2>JDK-as-Docker · R-as-k8s <span class="tag">他把编排语义在单进程里手搓了一遍</span></h2>
+    <div class="sub" style="margin-bottom:14px">
+      没引入 Docker / k8s，靠 <b style="color:var(--java)">ClassLoader 隔离</b> +
+      <b style="color:var(--h2)">H2 每实例一库</b> + <b style="color:var(--netty)">端口分配</b>，把"容器编排"重新实现了一遍
+    </div>
+    <table class="map">
+      <thead><tr><th>容器世界</th><th>他这套</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td class="k">镜像</td><td><code>MyBankApp.java.template</code></td><td>不可变模板，渲染 = build</td></tr>
+        <tr><td class="k">容器</td><td><code>MyBankApp-000000</code></td><td>appid 自增 ≈ 容器 ID</td></tr>
+        <tr><td class="k">容器端口</td><td><code>H2_DB_PORT</code> 9107 / 9108</td><td>一实例一端口</td></tr>
+        <tr><td class="k">容器卷</td><td><code>mem:mybank</code> / <code>file:…</code></td><td>一实例一库，<code>db_close_delay=-1</code> 保活</td></tr>
+        <tr><td class="k">docker ps</td><td><code>ls</code></td><td>列实例</td></tr>
+        <tr><td class="k">容器状态</td><td><code>start</code> / <code>status</code></td><td>起停与内省</td></tr>
+        <tr><td class="k">镜像仓库</td><td><code>cachedata</code></td><td>缓存键名</td></tr>
+        <tr><td class="k">容器网络</td><td>Netty <code>:10100</code></td><td>统一入口，JSON 当 wire protocol</td></tr>
+        <tr><td class="k">大对象回传</td><td><code>shmfile</code></td><td>≈ 挂卷 / 共享内存，绕开 JSON 序列化</td></tr>
+        <tr class="hl"><td class="k">k8s 控制面</td><td>R <code>sqlquery.gen</code> + <code>createapp.cmd</code></td><td>声明清单 · wait-ready · 取结果</td></tr>
+        <tr class="hl"><td class="k">kubectl wait</td><td><code>readLines2()</code></td><td>超时轮询 + 剥时间戳</td></tr>
+        <tr class="hl"><td class="k">kubecontext</td><td><code>app_init(9107)</code> / <code>app_uninit()</code></td><td>切连接上下文</td></tr>
+        <tr class="hl"><td class="k">base + overlay</td><td>underlay / overlay 环境</td><td><code>attach</code> 挂层 + 同名函数覆盖</td></tr>
+        <tr class="hl"><td class="k">派生动词</td><td><code>purrr::partial(..., "sqlexecute")</code></td><td>固定 method 派生子命令</td></tr>
+      </tbody>
+    </table>
+    <div class="kv">
+      <b>关键差异</b>：k8s 编的是<b>进程</b>（cgroup/namespace），他编的是 <b style="color:var(--java)">ClassLoader</b>（JVM 类型空间 + 独立 JDBC）。
+      起一个"容器"≈ 渲染源文件 + 加载 ClassLoader + 开 H2 库，<b>毫秒级</b>，比拉镜像起容器轻几个数量级；
+      "一 app 一库"不是规范而是<b>物理隔离</b>——<code>t_user</code> 跨实例查不到的报错即隔离生效证据。
+    </div>
+    <div class="kv">
+      <b>代价</b>：运维面完全在他的 R 工作台里——硬编码路径、写死端口、<code>123456</code> 密码。
+      缺的不是功能，是把<b>控制面从个人 REPL 提成正式 CLI</b>。
+    </div>
+  </div>
+
+  <div class="foot">
+    bankapp-netty 标准玩法 · 双通道时序 &nbsp;|&nbsp; JSON-over-socket（使用者） ∥ H2-JDBC（开发者）<br>
+    流程可标准化，思想高度不可标准化
+  </div>
+
+</div>
+</body>
+</html>
