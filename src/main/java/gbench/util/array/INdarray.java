@@ -3464,6 +3464,28 @@ public interface INdarray<V> extends Comparable<INdarray<V>>, Iterable<V>, IStre
 	}
 
 	/**
+	 * 创建多维数组: INdarray.of and Iterable of Function 简写
+	 *
+	 * @param <T>    元素类型
+	 * @param mapper 把X转换成数组T[]
+	 * @return ndarray
+	 */
+	static <X, T> Function<X, INdarray<T>> itrf2nd(final Function<X, Iterable<T>> mapper) {
+		return x -> INdarray.of(mapper.apply(x));
+	}
+
+	/**
+	 * 创建多维数组: INdarray.of and Array of Function 简写
+	 *
+	 * @param <T>    元素类型
+	 * @param mapper 把X转换成数组T[]
+	 * @return ndarray
+	 */
+	static <X, T> Function<X, INdarray<T>> arrf2nd(final Function<X, T[]> mapper) {
+		return x -> INdarray.of(mapper.apply(x));
+	}
+
+	/**
 	 * 创建多维数组: INdarray.of的别名
 	 *
 	 * @param <T>  元素类型
