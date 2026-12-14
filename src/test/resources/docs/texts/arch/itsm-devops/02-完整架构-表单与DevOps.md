@@ -51,7 +51,7 @@ flowchart TB
             SchemaGen["SchemaAST 生成单元<br/>消费 FORMSCHEMA_REQUEST｜MergeStrategy SPI<br/>生成版本化 SchemaAST 业务基线"]
             DefGen["DefaultTemplateGenerator<br/>产出 default 基线 spaTemplate（故障参照）"]
             AIRender["AIRender AI 视图生成单元<br/>只读 SchemaAST + prompt + 草图 → spaTemplate"]
-            AssetMgr["SpaAssetManager<br/>spa_template 资产 CRUD｜状态流转 draft/reviewed/archived"]
+            AssetMgr["SpaAssetManager<br/>spa_template 资产 CRUD（主本在 CMDB）<br/>状态流转 draft/reviewed/archived｜Mongo 仅缓存"]
             BindMgr["SpataskBindManager<br/>spatask 环境绑定管理<br/>仅 BPMN 服务账号允许写"]
             Checker["BaselineUiCheck CI 自动门禁<br/>待测模板 vs default 基线契约比对"]
             Api["对外 API 集合<br/>资产生成｜预览｜候选查询｜模板下发"]
@@ -68,12 +68,16 @@ flowchart TB
         MySQL["MySQL-Activiti 库<br/>流程实例｜任务历史｜工单流转｜审计记录"]
         subgraph MONGO["MongoDB"]
             MongoOld["原有集合<br/>runtime_task_doc｜itsm_form_render｜itsm_form_bizdata"]
-            MongoNew["新增架构集合<br/>spa_template 视图资产库｜spatask 环境绑定表｜spa_audit_log 审计流水"]
+            MongoNew["新增架构集合<br/>spa_template 渲染缓存（回源 CMDB）｜spatask 环境绑定表｜spa_audit_log 审计流水"]
         end
-        Redis["Redis 缓存<br/>SchemaAST 缓存｜spaTemplate 缓存｜候选发布池看板数据"]
+        Redis["Redis 缓存<br/>SchemaAST 缓存｜spaTemplate 缓存（回源 CMDB）｜候选发布池看板数据"]
     end
 
-    subgraph BUSINESS["🔹 业务子系统层｜财务/仓库/采购/CMDB 等"]
+    subgraph CMDB["🔹 配置治理域｜CMDB（视图资产主本）"]
+        CIOwn["spa_template CI 配置项<br/>版本/状态/依赖 fieldId/绑定关系/变更记录<br/>资产主本｜配置审计｜依赖追溯"]
+    end
+
+    subgraph BUSINESS["🔹 业务子系统层｜财务/仓库/采购 等"]
         SubSys["业务微服务集群<br/>输出纯业务 facet_schema（禁止渲染属性）<br/>消费事件、执行业务、回执、补偿冲正<br/>完全不感知 AIRender/spa_template/spatask/CI-CD"]
     end
 
@@ -88,13 +92,17 @@ flowchart TB
     ORCH -. 异步事件 .-> MQ
     MQ -. 事件投递 .-> BUSINESS
     ORCH --> STORAGE
+    ORCH <-->|"资产主本读写<br/>CRUD/版本/状态"| CMDB
+    ORCH -. 缓存回源 .-> CMDB
     OBSERVE -. 读取指标/日志 .-> ORCH
     OBSERVE -. 读取指标 .-> STORAGE
+    OBSERVE -. 配置审计/依赖 .-> CMDB
 ```
 
-**两条关键标注**
+**三条关键标注**
 
 - 业务元与视图严格分离：`SchemaAST`（业务基线）≠ `spaTemplate`（视图资产）≠ `spatask`（绑定指针）
+- **视图资产主本归 CMDB**：`spa_template` 作为 CI 配置项纳入 CMDB 资产管理（版本／状态／依赖／绑定／变更审计）；Mongo/Redis 仅持运行时渲染缓存，失效回源 CMDB。
 - 约束：**资产入库 ≠ 上线**；生产绑定必须走 `Process_SpaTemplateChange` 工单流水线
 
 ## 2　DevOps CI/CD 子流水线图
@@ -166,9 +174,11 @@ flowchart TD
 | `renderPolicy` | 节点 renderPolicy 完整副本 |
 | `mergeAudit` | 多源 schema 合并审计记录 |
 
-#### 3.2.2　spa_template 视图资产库（CI 产出物）
+#### 3.2.2　spa_template 视图资产（CI 产出物，主本存 CMDB）
 
 > `templateId` 全局唯一；**资产入库 ≠ 上线**；状态 `draft / reviewed / archived`；**仅 `reviewed` 允许进入 CI/CD 流水线**。
+
+> **存储归属（重要）**：`spa_template` 是配置项（CI），**资产主本纳入 CMDB 统一管理**——由其承担版本、状态、依赖关系（`usedFieldIds` → SchemaAST 字段、`activityId` → 流程节点）、绑定关系与变更审计；Mongo/Redis 只保存**按 templateId+版本缓存的渲染副本**，供 TASKUI 高并发读取，缓存失效回源 CMDB。**CMDB 只做配置存储与治理，不参与渲染、不感知流程流转**。
 
 ```json
 {
@@ -185,10 +195,23 @@ flowchart TD
   "sketchRef": "img-sketch-001",
   "createdBy": "",
   "auditSnapshot": { "schemaAst": "完整快照" },
+  "cmdb": {
+    "ciId": "CI-SPA-TPL-0001",
+    "ciType": "spa_template",
+    "version": 3,
+    "relations": [
+      { "type": "DEPENDS_ON", "target": "SchemaAST:1.2.0" },
+      { "type": "BOUND_TO",   "target": "activity:act_asset_register" }
+    ],
+    "owner": "form-design-team",
+    "storePolicy": "master-in-cmdb / cache-in-mongo-redis"
+  },
   "createdAt": "",
   "updatedAt": ""
 }
 ```
+
+> `cmdb` 块为资产在 CMDB 中的配置项映射：`ciId/ciType/version` 定位配置版本，`relations` 承载依赖与绑定关系，`storePolicy` 声明主本/缓存归属。缓存副本不写此块，仅主本持有。
 
 #### 3.2.3　spatask 环境绑定（CD 部署载体）
 
@@ -237,7 +260,7 @@ flowchart TD
 3. 流程定义发布触发 FormRenderService：
    - 发送 `FORMSCHEMA_REQUEST` 聚合子系统 `facet_schema`；
    - 通过 `MergeStrategy` SPI 执行字段合并，生成版本化 `SchemaAST`；
-   - `DefaultTemplateGenerator` 自动生成 `templateKind=default` 基线模板，存入 `spa_template` 资产库。
+   - `DefaultTemplateGenerator` 自动生成 `templateKind=default` 基线模板，作为 CI 主本登记入 CMDB（Mongo/Redis 仅缓存渲染副本）。
 
 ### 4.2　CI 阶段：视图资产构建（可选分支）
 
@@ -245,7 +268,7 @@ flowchart TD
 
 1. **表单设计师**选定 `activityId` 与对应 `schemaAstVersion`，录入 prompt、上传草图。
 2. 调用 AIRender，输入：只读 SchemaAST + prompt + 草图 + 组件白名单，输出 spaTemplate。
-3. 执行基础校验：禁止幻觉 fieldId、非法组件、危险表达式；存入 spa_template，状态 = `draft`。
+3. 执行基础校验：禁止幻觉 fieldId、非法组件、危险表达式；在 CMDB 登记为 CI（`status=draft`），不进缓存、不上线。
 4. 设计师预览、迭代调优；确认完成标记资产状态 = `reviewed`。
 
 > 此时仅**资产入库**，不修改任何 spatask 绑定，不影响任何环境页面。
@@ -314,7 +337,8 @@ flowchart TD
 1. 禁止绕过 `Process_SpaTemplateChange` ITSM 工单直接调用 `/render/spatask/bind` 接口。
 2. AIRender 只可读 SchemaAST，spaTemplate **不允许篡改** `fieldId`、type、required、readable/writable 等业务属性。
 3. 业务子系统输出 `facet_schema` **禁止携带** widget / order / group 渲染属性；渲染规则归属于 renderPolicy 与 spaTemplate。
-4. 已经线上使用过的 `spa_template` 资产**禁止物理删除**，仅允许状态置为 `archived` 归档。
+4. 已经线上使用过的 `spa_template` 资产**禁止物理删除**，仅允许状态置为 `archived` 归档（CMDB 内同样只归档不删 CI）。
+4.1 **spa_template 资产主本必须存 CMDB**，Mongo/Redis 仅持可重建的渲染缓存副本；禁止把 Mongo 缓存当资产主本，禁止绕过 CMDB 直接对缓存做资产 CRUD。CMDB 只做配置治理，不参与渲染、不感知流程流转。
 5. spaTemplate 视图代码**禁止硬编码后端业务接口**；业务交互统一通过 formData + `FORMDATA_READY` 事件模型。
 6. **不修改**原有 `complete(taskId, msgId)`、SLA Timer、GOVERN_TOPIC、COMPENSATE_EVENT 补偿的业务内核逻辑。
 
@@ -351,9 +375,10 @@ flowchart TD
 
 #### 9.1.3　缓存策略
 
-1. Redis 缓存：SchemaAST、default 模板、高频访问 spaTemplate；**流程定义发布自动失效**对应 activity 缓存。
-2. spatask 绑定配置缓存；环境绑定变更主动清除缓存。
-3. **禁止缓存** `status=draft` 的草稿资产。
+1. Redis/Mongo 缓存：SchemaAST、default 模板、高频访问 spaTemplate（**均为 CMDB 主本的渲染副本**）；**流程定义发布自动失效**对应 activity 缓存。
+2. 缓存未命中或版本低于 CMDB 当前版本时，**回源 CMDB** 拉取对应 `templateId+version` 重建缓存。
+3. spatask 绑定配置缓存；环境绑定变更主动清除缓存。
+4. **禁止缓存** `status=draft` 的草稿资产（草稿仅存在于 CMDB，不进缓存层）。
 
 ### 9.2　并发与限流
 
@@ -362,7 +387,7 @@ flowchart TD
 3. BaselineUiCheck 校验接口：仅 BPMN 内部服务任务调用，**对外关闭访问**。
 4. MQ 各 topic 设置合理并发消费者；`FORMDATA_READY` 弹性扩缩。
 5. spatask 绑定：唯一索引 `activityId + envTag + bindStatus=active`，保证同一环境同一 activity 仅一条生效绑定。
-6. spa_template：`templateId` 唯一主键；reviewed 之后**不允许覆盖**，只能新增 templateId。
+6. spa_template：`templateId` 唯一主键，**资产主本存 CMDB**（Mongo/Redis 只持缓存副本）；reviewed 之后**不允许覆盖**，只能新增 templateId（CMDB 内体现为新版本 CI）。
 7. Activiti 依靠乐观锁 `REV_` 处理 complete 并发冲突，冲突自动重试。
 
 ### 9.3　安全需求
@@ -381,7 +406,7 @@ flowchart TD
 
 #### 9.3.3　审计安全
 
-1. spa_template、spatask 变更写入 `spa_audit_log`，记录操作人、时间、工单 ID、变更快照。
+1. spa_template、spatask 变更写入 `spa_audit_log`，记录操作人、时间、工单 ID、变更快照；同时由 CMDB 侧保留配置变更审计（二者互补：`spa_audit_log` 面向流程/工单追溯，CMDB 审计面向配置项版本与依赖追溯）。
 2. Activiti 历史记录完整保存工单流转；GOVERN_TOPIC、COMPENSATE_EVENT 全部留痕并区分 source 来源。
 3. 已上线资产禁止物理删除，仅归档。
 
