@@ -13,6 +13,7 @@
 | [01-流程内核契约.md](./01-流程内核契约.md) | ITSM 流程内核：定位、角色、事件模型、完整链路、`complete(taskId,msgId)`、幂等并发、卡住即等待、存储建模、跨部门示例与表单/治理规范、职责边界 | 第一部分 一~十章 |
 | [02-完整架构-表单与DevOps.md](./02-完整架构-表单与DevOps.md) | 完整架构：全景图、CI/CD 子流水线图、领域模型、端到端全流程、关键 API、权责矩阵、架构约束、外部对接、NFR、风险清单 | 第二部分 第 1~10 章 |
 | [03-附录与补充骨架.md](./03-附录与补充骨架.md) | 关键消息契约清单（联调对照表）、架构风险清单、整理者补充的骨架小节（时序／部署／契约版本） | 内核附录 A + 第二部分第 10 章 + 附 |
+| [04-SSR运行时与git版本模型.md](./04-SSR运行时与git版本模型.md) | SSR 运行时与 git 版本模型：Activiti 激活 Task＝构造 SSR 容器；Task＝git 分支（锚定 executionId）、complete＝merge 回 main、commitId 入 CMDB；子系统写入＝独立 commit；审计＝git 历史本身 | 运行时实现模型（对 01/02/03 解释性升维，不改契约） |
 
 ## 阅读路径建议
 
@@ -20,10 +21,12 @@
 - **理解流程为何这样流转** → `01-流程内核契约.md`（一~八章是内核契约，九章是表单与治理细节）。
 - **表单视图资产与上线流水线** → `02-完整架构-表单与DevOps.md`（第 1、2、3、4 章）。
 - **评估非功能 / 容量 / 安全** → `02-完整架构-表单与DevOps.md` 第 9 章 NFR。
+- **理解运行时现场/版本/审计如何落地（git 分支模型）** → `04-SSR运行时与git版本模型.md`（含决策记录表与术语映射）。
 
 ## 关键架构决策记录
 
 - **spa_template 视图资产主本纳入 CMDB 资产管理**：`spa_template` 作为 CI 配置项（版本／状态／依赖 fieldId／绑定关系／变更审计）由 CMDB 统一治理；Mongo/Redis 仅持**可重建的渲染缓存副本**，未命中或版本落后时回源 CMDB。CMDB 只做配置存储与治理，不参与渲染、不感知流程流转。详见 [《02》3.2.2](./02-完整架构-表单与DevOps.md#322spa_template-视图资产ci-产出物主本存-cmdb) 与第 7 章约束 4.1。
+- **SSR 运行时与 git 版本模型**：Task＝git 分支且**分支锚定 Activiti `executionId`**（execution 继承关系同构于分支树，天然适配流程演化与并行）；`complete`＝merge `--no-ff` 回 main；commitId 以 `git_url+commitId` 入 CMDB 作为成果统一坐标；子系统每次写入＝分支上独立 commit（主权＝提交路径权限）；**审计＝git 历史本身**（结构化 commit trailer + `git log` 过滤，不建旁路索引）。Mongo 定位为 **SSR 运行时工作区（缓存层）**，git 为真相源；并行 join 的 merge 锚定 `ExecutionListener.EVENT_DESTROY`。详见 [04](./04-SSR运行时与git版本模型.md)。
 
 ## 拆分与引用约定
 

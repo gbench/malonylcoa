@@ -2,7 +2,7 @@
 
 > **所属**：ITSM 企业服务集成架构设计 · 第二部分
 > **返回**：[README 索引](./README.md)
-> **配套**：[01 流程内核契约](./01-流程内核契约.md)｜[03 附录与补充骨架](./03-附录与补充骨架.md)
+> **配套**：[01 流程内核契约](./01-流程内核契约.md)｜[03 附录与补充骨架](./03-附录与补充骨架.md)｜[04 SSR 运行时与 git 版本模型](./04-SSR运行时与git版本模型.md)
 > **继承基线**：[01 流程内核契约](./01-流程内核契约.md)。FormRenderModule、SchemaAST、spa_template 资产库、spatask 环境绑定、AIRender、完整 DevOps CI/CD 流水线均为**架构原生模块，非外挂补丁**。
 
 ---
@@ -179,6 +179,8 @@ flowchart TD
 > `templateId` 全局唯一；**资产入库 ≠ 上线**；状态 `draft / reviewed / archived`；**仅 `reviewed` 允许进入 CI/CD 流水线**。
 
 > **存储归属（重要）**：`spa_template` 是配置项（CI），**资产主本纳入 CMDB 统一管理**——由其承担版本、状态、依赖关系（`usedFieldIds` → SchemaAST 字段、`activityId` → 流程节点）、绑定关系与变更审计；Mongo/Redis 只保存**按 templateId+版本缓存的渲染副本**，供 TASKUI 高并发读取，缓存失效回源 CMDB。**CMDB 只做配置存储与治理，不参与渲染、不感知流程流转**。
+>
+> **版本坐标统一（见《04》SSR 运行时与 git 版本模型）**：CMDB 以 `git_url+commitId` 作为**统一版本坐标**索引 SSR 快照与视图资产版本——`complete` 即 commit，commitId 是不可变的版本标识；"成果进 CMDB"即存该指针，不另设资产版本字段；SSR 快照 CI（`SSR_SNAPSHOT`）与 `spa_template` CI 共用同一套坐标。本条不改变上述"资产主本归 CMDB、缓存可重建"的归属约束。
 
 ```json
 {
