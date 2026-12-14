@@ -2,7 +2,7 @@
 
 > **所属**：ITSM 企业服务集成架构设计 · 运行时实现模型
 > **返回**：[README 索引](./README.md)
-> **配套**：[01 流程内核契约](./01-流程内核契约.md)｜[02 完整架构・表单与DevOps](./02-完整架构-表单与DevOps.md)｜[03 附录与补充骨架](./03-附录与补充骨架.md)
+> **配套**：[01 流程内核契约](./01-流程内核契约.md)｜[02 完整架构・表单与DevOps](./02-完整架构-表单与DevOps.md)｜[03 附录与补充骨架](./03-附录与补充骨架.md)｜[05 TaskIDE 子模块设计](./05-TaskIDE子模块设计.md)
 > **定位**：本文是 `01`／`02`／`03` 的**运行时实现模型**（架构基线，已拍板）。它对既有契约做**解释性升维，不改任何语义**——`complete(taskId,msgId)`、SLA Timer、GOVERN_TOPIC、COMPENSATE_EVENT 等契约原样保留，只是被赋予统一的容器／版本语义外壳。
 > **状态**：11 项决策已全部拍板（见末章决策记录表）。本文从"探索性思考稿"转正为架构基线。
 
@@ -54,7 +54,8 @@ repo(bizRef)                              # 一个业务单据 = 一个仓库
 
 - **derive 父子关系 = execution.parentId_**，无需额外维护；
 - 流程演化(加节点/改网关) → 执行树变化 → 分支拓扑跟着变；
-- taskId 降为分支上的一个属性(一个 execution 生命周期内可对应多个 task)。
+- **executionId = 分支；taskId = 分支上的标签(tag)**，不是分支。tag 指向分支上某个 commit(该 Task 被处理的刻度)，一个 execution 生命周期内可串多个 Task = 一条分支上顺序打多个 tag；Task 重试 = tag 挪到新 commit(历史 tag 可留 `task/<id>@retry-n`)。tag 是稳定名，commitId 是它指向的不可变坐标——Dones 绑 tag、读时解成 commitId。
+- **会签/多实例**：派生多个子 execution = 多条子分支(真分叉)，tag 打在各子分支上；join 时子分支 merge 回父分支。taskId 对外的稳定别名仍可用，但持久键是 executionId。
 
 ### 3.2 概念 → git 实体 全映射
 
@@ -63,6 +64,7 @@ repo(bizRef)                              # 一个业务单据 = 一个仓库
 | 流程 | repo(bizRef) |
 | 封卷历史 | main |
 | **执行/任务上下文** | **分支 exec/&lt;executionId&gt;**（锚定 execution，非 taskId） |
+| **taskId** | **分支标签(tag)**，指向分支上某 commit；非分支本身 |
 | derive 继承 | checkout -b <基线commitId>（父子=execution.parentId_） |
 | 用户点待办 | 定位/建 execution 分支 + RenderService 铺 schema |
 | RenderService | 分支初始化器；**schema 写入 Mongo(缓存)，页面读 Mongo** |
@@ -247,7 +249,7 @@ spa_template、流程定义、CI/CD 流水线定义等其它 CI 挂同一套 git
 
 ## 八、决策记录（已拍板）
 
-1. **SSR 粒度 = Task 级独立，分支锚定 execution**：每 Task(execution) 一分支，流程级不设可变大 Scope；跨任务靠 bizRef 串链 + derive 切分支。**分支层级绑定 Activiti execution，execution 继承关系(parentId_)直接锚定到分支**，天然适配流程演化。分支命名 `exec/<executionId>`，taskId 降为分支属性。
+1. **SSR 粒度 = Task 级独立，分支锚定 execution**：每 Task(execution) 一分支，流程级不设可变大 Scope；跨任务靠 bizRef 串链 + derive 切分支。**分支层级绑定 Activiti execution，execution 继承关系(parentId_)直接锚定到分支**，天然适配流程演化。分支命名 `exec/<executionId>`；**taskId = 分支标签(tag)，非分支**——tag 指向分支上某 commit，一 execution 多 Task=一分支多 tag，重试=tag 挪新 commit；Dones 绑 tag 读时解 commitId。会签多子 execution=多子分支、tag 打在子分支、join 时 merge 回父。
 2. **schema 每 Task 一份，不共享**：每 Task 分支自包含一份 schema，任务上下文更清晰；审计时直接读取本分支 schema，不回源拼装。
 3. **RenderService 写 Mongo，页面读 Mongo**：分支先建先返回可进页面；RenderService 把 schema 异步写入 Mongo(缓存层)，页面读 Mongo 渲染，schema 铺完推送刷新。数据可缓存。
 4. **子系统回执自动写入 task 分支**：回执字段由框架自动写入对应 execution 分支(独立 commit)，子系统不手写 commit message。

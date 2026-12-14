@@ -4,6 +4,7 @@
 > **返回**：[README 索引](./README.md)
 > **配套**：[01 流程内核契约](./01-流程内核契约.md)｜[02 完整架构・表单与DevOps](./02-完整架构-表单与DevOps.md)｜[03 附录与补充骨架](./03-附录与补充骨架.md)｜[04 SSR 运行时与 git 版本模型](./04-SSR运行时与git版本模型.md)
 > **定位**：TaskIDE 是 Task 的**集成工作台**——一个 SPA，运行在 SSR 内存工作区之上，通过终端插件调平台服务；TaskUI 是它的后台核心组件，负责 SSR 内存与 git 的同步。本文不改 `01` 任何契约语义，只定义 TaskIDE 子模块的边界、实体与流程。
+> **状态**：TaskIDE 子模块设计基线（与 01~04 配套；SSR/git 语义以 04 为准）
 
 ---
 
@@ -98,19 +99,21 @@ SSR
 
 ```json
 // todo_task（待办）
-{ "taskId": "...", "activityId": "...", "bizRef": "...", "ssrRef": "ssr://task-001/" }
+{ "taskId": "...", "executionId": "...", "activityId": "...", "bizRef": "...", "ssrRef": "ssr://exec-{executionId}/", "taskTag": "task/task-001" }
 
 // done_record（已办，轻量指针）
 {
   "taskId": "...",
-  "commitId": "...",           // 用户提交时的 SSR commitId
+  "executionId": "...",        // SSR 持久键 = executionId(分支)
+  "taskTag": "task/task-001",  // taskId = 分支标签,指向下面 commitId
+  "commitId": "...",           // taskTag 解析到的 SSR commitId(封卷产生)
   "doneType": "completed | aborted | rolled_back",
   "doneAt": "...",
   "title": "..."
 }
 ```
 
-> **Dones 只绑定 commitId，不挂载 SSR**——按 commitId 读 git 快照，天然只读。
+> **Dones 绑 taskTag(→commitId)，不挂载 SSR**——按 commitId 读 git 快照，天然只读。**executionId=分支键、taskId=分支标签(tag)、commitId=标签指向的不可变坐标**（见 04 §3.1）。
 
 ---
 
@@ -134,6 +137,10 @@ SSR
 ```
 
 **回执索引是“业务数据在哪的地图”**——SSR 存 `documentId=WH-IN-001`，TaskIDE 拿这个 ID 去仓库系统要渲染结果。
+
+> **与 04 的口径对齐**：04 中 SSR=git 分支（锚定 executionId）的**持久化真相源**，本文 SSR=Task 级**内存工作区**；两者是同一 SSR 的“内存态 / 持久态”两面——TaskUI 负责二者同步（物化=git→内存，封卷=内存→git commit）。本文“SSR 不存业务数据本体”与 04“值 slices 进 git”不冲突：进 git 的是**回执索引 + 业务结构**，业务数据本体仍在子系统库。
+>
+> **键与标签**：**executionId = 分支（持久键），taskId = 分支上的标签(tag)**。SSR 键、API 路径均以 `executionId` 为分支定位，taskId 作为 tag 指向分支上某 commit（见 04 §3.1）。故本文 `ssr://exec-{executionId}/`、API `/taskui/ssr/{executionId}/...?tag={taskId}`；Dones 绑 tag、读时解析为 commitId。一个 execution 生命周期内多个串行 Task = 一条分支上顺序多个 tag，不新建分支；会签多实例派生子 execution = 子分支，tag 打在子分支上。Terminal 等子资源仍可按 taskId 归类（tag 语义）。
 
 ---
 
@@ -352,7 +359,7 @@ interface TerminalPlugin {
 用户点待办（todo_task）
   → TaskIDE 启动（SPA 加载）
   → 自动绑定 todo_task 的 SSR（待办 = workspace 入口，点即绑）
-  → TaskUI 挂载 SSR（物化，返回挂载点 ssr://taskId/）
+  → TaskUI 挂载 SSR（物化，返回挂载点 ssr://exec-{executionId}/，taskId 作为分支 tag 定位）
   → 加载终端插件，渲染工作区
 ```
 
@@ -394,10 +401,10 @@ Task 激活
 
 | # | 方法 & 路径 | 用途 | 鉴权 |
 |---|---|---|---|
-| 1 | `GET /taskui/ssr/{taskId}/snapshot` | 挂载活的 SSR | 用户有 Task 权限 |
-| 2 | `GET /taskui/ssr/history?commitId=xxx` | 读历史快照（Dones 用，只读） | 用户有 Task 权限 |
-| 3 | `POST /taskui/ssr/{taskId}/sync` | 回执落盘 | 内部 |
-| 4 | `POST /taskui/ssr/{taskId}/seal` | 封卷（内存 → git） | 内部 |
+| 1 | `GET /taskui/ssr/{executionId}/snapshot?tag={taskId}` | 挂载活的 SSR（executionId 定位分支，taskId 作 tag 定位当前 Task） | 用户有 Task 权限 |
+| 2 | `GET /taskui/ssr/history?commitId=xxx` | 读历史快照（Dones 用，只读；commitId 由 taskTag 解析） | 用户有 Task 权限 |
+| 3 | `POST /taskui/ssr/{executionId}/sync` | 回执落盘 | 内部 |
+| 4 | `POST /taskui/ssr/{executionId}/seal` | 封卷（内存 → git 分支 commit，打 task tag） | 内部 |
 | 5 | `POST /taskui/service/{serviceName}/invoke` | 调平台服务（经 TaskUI 转发） | 终端类型 + 用户角色 + Task 状态三层校验 |
 | 6 | `POST /taskui/document/render` | 渲染 JSON document | 内部 |
 | 7 | `GET /{sysid}/document/{documentId}` | 子系统返回 JSON document | 内部 |
