@@ -223,3 +223,429 @@ FORMDATA_READY → 分发处理事件 + 登记 BACKUP_PLAN + 挂 Timer
 - `formdataid`：托管到 Mongo 的表单数据主键，固化合并后的 formschema + mergeAudit。
 
 **幂等与事务**：#2/#6/#7 全部收敛到同一个 `complete(taskId, msgId)` 入口，幂等由引擎事务 + 任务号清除保证，无需各消息单独设计幂等键。
+
+---
+
+# ITSM企业服务集成完整架构设计（含SpaTaskUI‑DevOps CI/CD一体化）
+
+> 
+> 文档版本：V1.0
+> 继承基线文档：《基于ITSM流程管理的企业服务集成》，FormRenderModule、SchemaAST、spa_template资产库、spatask环境绑定、AIRender、完整DevOps CI/CD流水线作为架构原生模块，非外挂补丁。
+> 核心架构原则
+> 
+> 
+> 1. **ITSM管“事怎么走，不管数据归谁”**，各业务子系统持有业务数据主权。
+> 2. **业务元数据与视图表现严格分离**：SchemaAST是业务事实基线；spaTemplate仅视图资产；spatask仅环境绑定指针。
+> 3. **资产入库不等于上线**，所有视图资产上线必须经过CI门禁‑测试‑候选发布‑运维调度‑业务验收完整流水线。
+> 4. 原有内核事件模型、`complete(taskId,msgId)`、SLA Timer、GOVERN_TOPIC、COMPENSATE_EVENT完全保留，视图与DevOps模块不修改业务流转逻辑。
+> 5. 故障二分原则：切换default默认模板，即可区分「业务元基线故障」和「视图资产故障」。
+
+## 目录
+
+1. [整体架构全景Mermaid图](#1-%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84%E5%85%A8%E6%99%AFmermaid%E5%9B%BE)
+2. [DevOps‑CI/CD子流水线Mermaid图](#2-devops%E2%80%91cicd%E5%AD%90%E6%B5%81%E6%B0%B4%E7%BA%BFmermaid%E5%9B%BE)
+3. [领域模型完整定义](#3-%E9%A2%86%E5%9F%9F%E6%A8%A1%E5%9E%8B%E5%AE%8C%E6%95%B4%E5%AE%9A%E4%B9%89)
+4. [完整端到端业务与DevOps全流程](#4-%E5%AE%8C%E6%95%B4%E7%AB%AF%E5%88%B0%E7%AB%AF%E4%B8%9A%E5%8A%A1%E4%B8%8Edevops%E5%85%A8%E6%B5%81%E7%A8%8B)
+5. [关键API定义](#5%E5%85%B3%E9%94%AEapi%E5%AE%9A%E4%B9%89)
+6. [角色完整权责矩阵](#6%E8%A7%92%E8%89%B2%E5%AE%8C%E6%95%B4%E6%9D%83%E8%B4%A3%E7%9F%A9%E9%98%B5)
+7. [架构约束与禁止项](#7%E6%9E%B6%E6%9E%84%E7%BA%A6%E6%9D%9F%E4%B8%8E%E7%A6%81%E6%AD%A2%E9%A1%B9)
+8. [外部系统对接扩展](#8%E5%A4%96%E9%83%A8%E7%B3%BB%E7%BB%9F%E5%AF%B9%E6%8E%A5%E6%89%A9%E5%B1%95)
+9. [非功能需求NFR](#9%E9%9D%9E%E5%8A%9F%E8%83%BD%E9%9C%80%E6%B1%82nfr)
+10. [附录：架构风险清单](#10%E9%99%84%E5%BD%95%E6%9E%B6%E6%9E%84%E9%A3%8E%E9%99%A9%E6%B8%85%E5%8D%95)
+
+## 1、整体架构全景Mermaid图
+
+```
+flowchart TB
+    subgraph UI["🔹接入与前端层"]
+        direction LR
+        DevWorkbench["运维/设计工作台<br/>资产库｜基线对比预览｜候选发布池｜工单工作台"]
+        TASKUI["TASKUI‑SPA通用Vue运行时<br/>渲染spaTemplate｜formdata提交｜不做schema合并"]
+    end
+
+    subgraph ORCH["🔹ITSM编排层（内核+表单+DevOps，原生内置）"]
+        subgraph ACT["Activiti BPMN流程引擎"]
+            Core["原有业务内核<br/>complete(taskId,msgId)｜引擎事务&乐观锁<br/>SLA‑Timer｜GOVERN_TOPIC｜COMPENSATE_EVENT"]
+            ProcessSpa["Process_SpaTemplateChange<br/>SpaTaskUI CI/CD变更工单<br/>内嵌DevOps子流水线"]
+        end
+
+        subgraph FRS["FormRenderService 表单渲染子模块"]
+            SchemaGen["SchemaAST生成单元<br/>消费FORMSCHEMA_REQUEST｜MergeStrategy SPI<br/>生成版本化SchemaAST业务基线"]
+            DefGen["DefaultTemplateGenerator<br/>产出default基线spaTemplate（故障参照）"]
+            AIRender["AIRender AI视图生成单元<br/>只读SchemaAST+prompt+草图→spaTemplate"]
+            AssetMgr["SpaAssetManager<br/>spa_template资产CRUD｜状态流转draft/reviewed/archived"]
+            BindMgr["SpataskBindManager<br/>spatask环境绑定管理<br/>仅BPMN服务账号允许写"]
+            Checker["BaselineUiCheck CI自动门禁<br/>待测模板 vs default基线契约比对"]
+            Api["对外API集合<br/>资产生成｜预览｜候选查询｜模板下发"]
+        end
+
+        ACT -.内部Bean/SPI调用.-> FRS
+    end
+
+    subgraph MQ["🔹消息中间件｜RabbitMQ/Kafka"]
+        MQBus["消息总线<br/>复用原有信封msgId/taskId/activityId/bizRef/source<br/>事件:PROCESS_TASK,TASK_CALLBACK,FORMSCHEMA_REQUEST,<br/>FORMDATA_READY,GOVERN_COMPLETE,COMPENSATE_EVENT<br/>❗无新增业务事件"]
+    end
+
+    subgraph STORAGE["🔹持久化存储层"]
+        MySQL["MySQL‑Activiti库<br/>流程实例｜任务历史｜工单流转｜审计记录"]
+        subgraph MONGO["MongoDB"]
+            MongoOld["原有集合<br/>runtime_task_doc｜itsm_form_render｜itsm_form_bizdata"]
+            MongoNew["新增架构集合<br/>spa_template视图资产库｜spatask环境绑定表｜spa_audit_log审计流水"]
+        end
+        Redis["Redis缓存<br/>SchemaAST缓存｜spaTemplate缓存｜候选发布池看板数据"]
+    end
+
+    subgraph BUSINESS["🔹业务子系统层｜财务/仓库/采购/CMDB等"]
+        SubSys["业务微服务集群<br/>输出纯业务facet_schema(禁止渲染属性)<br/>消费事件、执行业务、回执、补偿冲正<br/>完全不感知AIRender/spa_template/spatask/CI‑CD"]
+    end
+
+    subgraph OBSERVE["🔹运维与可观测域（架构组成部分）"]
+        DashBoard["候选发布池看板"]
+        Monitor["监控告警｜基线校验失败｜回滚计数｜版本不兼容告警"]
+        Log["全链路日志埋点 msgId/taskId/templateId/workOrderId"]
+        ScheduledTask["定时扫描任务<br/>SchemaAST升级后检测spa_template版本兼容性"]
+    end
+
+    %% ----------连线--------------
+    UI --HTTP/JSON API--> ORCH
+    ORCH -.异步事件.-> MQ
+    MQ -.事件投递.-> BUSINESS
+    ORCH --> STORAGE
+    OBSERVE -.读取指标/日志.-> ORCH
+    OBSERVE -.读取指标.-> STORAGE
+
+    %% 关键标注说明
+    note1["业务元与视图严格分离：<br/>SchemaAST(业务基线) ≠ spaTemplate(视图资产) ≠ spatask(绑定指针)"]
+    note2["约束：资产入库 ≠ 上线；生产绑定必须走Process_SpaTemplateChange工单流水线"]
+```
+
+## 2、DevOps‑CI/CD子流水线Mermaid图
+
+```
+flowchart TD
+    A["表单设计师发起ITSM变更工单<br/>Process_SpaTemplateChange"] --> B["CheckTemplateValid<br/>资产合法性&版本兼容校验"]
+    B -->|校验失败| Z1["工单驳回，通知表单设计师"]
+    B -->|校验通过| C{"riskLevel风险网关"}
+    C -->|high风险：ai/manual模板| D["架构师人工复核"]
+    C -->|low风险：use_default基线回滚| E["配置工程师审批"]
+    D -->|驳回| Z1
+    D -->|同意| E
+
+    E --> F["启动DevOps内嵌子流水线"]
+    subgraph DevOps子流水线
+        F -->G["Bind_TestEnv<br/>绑定test环境spatask"]
+        G -->H["BaselineUiCheck CI自动门禁<br/>待测模板 ↔ default基线契约比对"]
+        H -->|校验失败| Z2["退回设计师修改spa_template资产，工单驳回"]
+        H -->|校验通过|I["测试工程师｜test环境完整功能测试"]
+        I -->|测试失败|Z2
+        I -->|测试通过|J["进入候选发布池，等待运维调度"]
+        J -->K["运维项目组｜发布排期调度"]
+        K -->L["可选：Bind_Staging预发环境绑定验收"]
+        L -->M["Bind_ProdEnv 绑定生产环境spatask"]
+        M -->N["业务验收验证"]
+        N -->|业务验证通过|O["SaveChangeAudit归档审计｜工单闭环"]
+        N -->|业务验证不通过|P["触发独立回滚子流程<br/>绑定default基线模板"]
+    end
+    P --> O
+
+    note_roll["回滚：发起独立Process_SpaTemplateChange工单，<br/>changeType=use_default；仅修改spatask指针，不删除spa_template资产"]
+```
+
+## 3、领域模型完整定义
+
+### 3.1 原有核心领域对象（继承基线文档）
+
+1. `facet_schema`：子系统输出业务字段契约，只描述字段业务属性，不含渲染信息；
+2. renderPolicy：绑定在BPMN activityId节点，定义字段合并策略、分组、组件、显隐只读条件；
+3. MergeStrategy SPI：可插拔字段合并策略库；
+4. taskId：任务唯一标识；msgId：消息与变量快照键；
+5. 消息信封统一字段：`msgId/taskId/activityId/bizRef/pdfid/pdfkey/timestamp/source`。
+
+### 3.2 新增领域对象（表单+DevOps，架构原生实体）
+
+#### 3.2.1 SchemaAST（版本化业务元基线）
+
+> 
+> FormRenderService输出，流程定义发布自动升级`schemaAstVersion`；AIRender仅可读，不可修改。
+
+```
+{
+  "schemaAstVersion":"1.2.0",
+  "activityId":"act_asset_register",
+  "fields":[/*fieldId作为唯一主键，type/required/readable/writable等业务属性*/],
+  "groups":[],
+  "renderPolicy":{/*节点renderPolicy完整副本*/},
+  "mergeAudit":{/*多源schema合并审计记录*/}
+}
+```
+
+#### 3.2.2 spa_template 视图资产库（CI产出物）
+
+> 
+> templateId全局唯一；资产入库不等于上线；状态：`draft / reviewed / archived`；仅`reviewed`允许进入CI/CD流水线。
+
+```
+{
+  "templateId":"tpl‑ai‑008",
+  "activityId":"act_asset_register",
+  "schemaAstVersion":"1.2.0",
+  "templateKind":"default|ai|manual",
+  "status":"draft|reviewed|archived",
+  "spaTemplate":"<template>...</template>\n<script setup>...</script>",
+  "usedFieldIds":["assets.amount","assets.remark"],
+  "excludedFieldIds":[],
+  "excludeReason":"",
+  "prompt":"设计师提示词（ai类型有效）",
+  "sketchRef":"img‑sketch‑001",
+  "createdBy":"",
+  "auditSnapshot":{"schemaAst":"完整快照"},
+  "createdAt":"",
+  "updatedAt":""
+}
+```
+
+#### 3.2.3 spatask 环境绑定（CD部署载体）
+
+> 
+> 复合主键`activityId + envTag`；envTag=`test/staging/prod`；同一环境同一activityId只允许一条active绑定；写操作仅BPMN流程服务账号。
+
+```
+{
+  "spataskId":"sp‑001",
+  "activityId":"act_asset_register",
+  "envTag":"prod",
+  "templateId":"tpl‑ai‑008",
+  "bindStatus":"active|disabled",
+  "effectiveStart":"2026‑12‑14T10:00:00",
+  "effectiveEnd":null,
+  "bindBy":"配置工程师",
+  "bindAt":"",
+  "source":"itsm‑process",
+  "workOrderId":"Process_SpaTemplateChange‑WO00123",
+  "remark":"变更备注"
+}
+```
+
+#### 3.2.4 Process_SpaTemplateChange BPMN流程变量
+
+```
+{
+  "activityId":"act_asset_register",
+  "targetTemplateId":"tpl‑ai‑008",
+  "schemaAstVersion":"1.2.0",
+  "changeType":"use_default / ai_template / manual_custom",
+  "changeReason":"",
+  "riskLevel":"low / high",
+  "effectiveStart":"",
+  "effectiveEnd":"",
+  "previewUrl":"/spa/preview?templateId=tpl‑ai‑008",
+  "submitter":"表单设计师账号"
+}
+```
+
+## 4、完整端到端业务与DevOps全流程
+
+### 4.1 业务基线构建阶段
+
+1. **系统分析师**：定义各业务子系统`facet_schema`业务字段契约。
+2. **系统架构师**：维护BPMN流程定义，在activityId挂载`renderPolicy`，发布流程定义。
+3. 流程定义发布触发FormRenderService：
+   - 发送`FORMSCHEMA_REQUEST`聚合子系统`facet_schema`；
+   - 通过`MergeStrategy SPI`执行字段合并，生成版本化`SchemaAST`；
+   - `DefaultTemplateGenerator`自动生成`templateKind=default`基线模板，存入`spa_template`资产库。
+
+### 4.2 CI阶段：视图资产构建（可选分支）
+
+> 
+> 普通流程直接使用default模板，无需此步骤；只有需要自定义UI才执行。
+
+1. **表单设计师**选定`activityId`和对应`schemaAstVersion`，录入prompt、上传草图。
+2. 调用AIRender，输入：只读SchemaAST + prompt + 草图 + 组件白名单，输出spaTemplate。
+3. 执行基础校验：禁止幻觉fieldId、非法组件、危险表达式；存入spa_template，状态=`draft`。
+4. 设计师预览、迭代调优；确认完成标记资产状态=`reviewed`。
+
+> 
+> 此时仅资产入库，**不修改任何spatask绑定，不影响任何环境页面**。
+
+### 4.3 CD阶段：ITSM工单驱动DevOps流水线（BPMN内置子流程）
+
+1. 表单设计师发起`Process_SpaTemplateChange`变更工单，传入`reviewed`状态的`targetTemplateId`。
+2. 服务任务`CheckTemplateValid`：校验spa_template合法性、schemaAstVersion版本兼容；校验失败驳回工单。
+3. 排他网关风险判断：
+   - `riskLevel=low`（切回default基线）直接流转配置工程师审批；
+   - `riskLevel=high`（ai/manual模板）流转【架构师复核】人工任务；驳回则工单结束。
+4. 人工任务【配置工程师审批】，核对变更参数，启动内嵌DevOps子流水线。
+5. DevOps子流水线：
+   1. 服务任务`Bind_TestEnv`：流程服务账号写入`envTag=test`的spatask绑定；
+   2. 服务任务`BaselineUiCheck`CI门禁：待测模板与default基线契约比对；失败退回设计师修改资产；
+   3. 人工任务【测试工程师验证】在test环境完整测试表单渲染、提交交互；失败退回设计师；
+   4. 测试通过，进入**候选发布池**，等待运维调度；
+   5. 人工任务【运维项目组调度发布】，排期，可选绑定staging预发环境验收；执行`Bind_ProdEnv`生产绑定；
+   6. 人工任务【业务验收验证】；
+      - 验证通过：审计归档，工单闭环；
+      - 验证不通过：触发独立回滚子流程，绑定default基线模板；
+6. 回滚：发起一条独立`Process_SpaTemplateChange`工单，`changeType=use_default`走低风险审批；**不删除旧spa_template资产，仅修改spatask绑定指针**。
+
+### 4.4 业务运行时完整链路（复用原有ITSM内核）
+
+1. 业务用户打开待办，TASKUI调用接口：`GET /render/spa/template?activityId=xxx&envTag=prod`。
+2. FormRenderService查询`spatask[activityId+prod]`获取templateId；若无有效绑定自动fallback使用default模板。
+3. 返回spaTemplate，Vue SPA运行时渲染表单页面。
+4. 用户填写表单提交，formdata托管Mongo，生成formdataid；发送`FORMDATA_READY`MQ事件。
+5. 各业务子系统消费`FORMDATA_READY`执行业务；ITSM登记BACKUP_PLAN，挂载SLA Timer Job。
+6. 子系统业务处理完成发送`TASK_CALLBACK`回执；ITSM消费回执，调用统一`complete(taskId,msgId)`收敛入口。
+7. UEL表达式求值；条件满足，引擎事务原子完成任务、推进流程。
+8. SLA超时、`GOVERN_TOPIC`人工治理、`COMPENSATE_EVENT`补偿事件全部沿用原有实现；**视图层完全不干涉业务流转**。
+
+## 5、关键API定义
+
+> 
+> 写spatask接口鉴权约束：仅允许BPMN流程内部服务账号调用，普通业务账号禁止调用。
+
+1. `POST /render/ai/generate`：输入activityId、schemaAstVersion、prompt、sketchRef，生成draft状态spa_template，返回templateId。
+2. `PUT /render/spa/template/{templateId}/reviewed`：设计师标记资产为reviewed。
+3. `GET /render/spa/candidates?activityId=xxx`：查询可用于流水线的候选模板资产列表。
+4. `GET /render/spa/template?activityId=xxx&envTag=xxx`：运行时获取spaTemplate，优先spatask绑定，无绑定返回default。
+5. `POST /render/spatask/bind`（仅限流程服务账号）：执行spatask环境绑定。
+6. `POST /render/spa/baseline‑check`：CI门禁校验接口，供BPMN服务任务调用，输出基线比对报告。
+
+## 6、角色完整权责矩阵
+
+| 角色 | 职责域 |
+| --- | --- |
+| 系统分析师 | 定义`facet_schema`业务字段；业务元基线故障排查；不参与视图模板开发 |
+| 系统架构师 | BPMN流程定义、维护renderPolicy；流程发布生成SchemaAST；高风险AI/manual模板复核；基线质量管控 |
+| 表单设计师 | 生成AI/人工spa_template资产；迭代预览；标记reviewed；发起ITSM变更工单；接收流水线缺陷退回修改视图资产；**无上线绑定权限** |
+| 配置工程师 | 初审工单参数、豁免字段合理性；审批工单，启动DevOps子流水线 |
+| 测试工程师 | test环境表单功能、交互测试；核对BaselineUiCheck基线报告，输出测试结论 |
+| 运维项目组 | 候选发布池管理；发布排期调度；执行预发、生产绑定；执行回滚；处理监控告警 |
+| 业务验收人 | 生产环境视图业务效果验收 |
+
+## 7、架构约束与禁止项
+
+1. 禁止绕过`Process_SpaTemplateChange`ITSM工单直接调用`/render/spatask/bind`接口；
+2. AIRender只可读SchemaAST，spaTemplate不允许篡改`fieldId`、type、required、readable/writable等业务属性；
+3. 业务子系统输出`facet_schema`禁止携带widget/order/group渲染属性；渲染规则归属于renderPolicy与spaTemplate；
+4. 已经线上使用过的`spa_template`资产禁止物理删除，仅允许状态置为`archived`归档；
+5. spaTemplate视图代码禁止硬编码后端业务接口；业务交互统一通过formData + `FORMDATA_READY`事件模型；
+6. 不修改原有`complete(taskId,msgId)`、SLA Timer、GOVERN_TOPIC、COMPENSATE_EVENT补偿的业务内核逻辑。
+
+## 8、外部系统对接扩展
+
+1. **对接外部CI工具(Jenkins/GitlabCI)**
+外部CI产出`manual`类型Vue模板代码；调用FormRenderService接口导入为`spa_template`资产，标记`reviewed`；调用API启动`Process_SpaTemplateChange`工单，后续完整复用内部DevOps流水线。
+2. **预览工作台**：输入templateId，并排对比default基线与待测模板渲染结果，用于设计师、架构师、测试审核。
+
+## 9、非功能需求NFR
+
+### 9.1 性能需求
+
+#### 9.1.1 业务运行时性能
+
+1. TASKUI表单页面打开：从请求`/render/spa/template`到返回完整spaTemplate，**P95 ≤200ms**；开启Redis缓存命中场景P95≤80ms。
+2. SchemaAST合并计算：单activity多子系统facet_schema合并，字段数量≤200时，单次合并**P95 ≤150ms**；流程定义发布场景，允许放宽至500ms。
+3. `complete(taskId,msgId)`收敛入口：单条回执处理P95≤100ms，高峰期支持≥200 TPS。
+4. MQ事件处理：`PROCESS_TASK`、`FORMDATA_READY`、`TASK_CALLBACK`消费延迟P95≤200ms。
+
+#### 9.1.2 DevOps & AI生成链路性能（后台流水线）
+
+1. AIRender调用大模型生成spaTemplate：同步调用最大超时**30s**；支持异步任务模式。
+2. BaselineUiCheck基线契约校验：单模板校验P95≤300ms；最大不超过800ms。
+3. 候选发布池看板查询：分页列表P95≤150ms；Redis缓存热点数据。
+
+#### 9.1.3 缓存策略
+
+1. Redis缓存：SchemaAST、default模板、高频访问spaTemplate；流程定义发布自动失效对应activity缓存。
+2. spatask绑定配置缓存；环境绑定变更主动清除缓存。
+3. 禁止缓存`status=draft`草稿资产。
+
+### 9.2 并发与限流
+
+1. 用户端模板下发接口：按用户账号限流，防止刷预览；
+2. `/render/ai/generate`：每个用户每分钟最多3次生成；
+3. BaselineUiCheck校验接口：仅BPMN内部服务任务调用，对外关闭访问。
+4. MQ各个topic设置合理并发消费者；`FORMDATA_READY`弹性扩缩。
+5. spatask绑定：数据库唯一索引`activityId + envTag + bindStatus=active`，保证同一环境同一activity仅一条生效绑定。
+6. spa_template：`templateId`唯一主键；reviewed之后不允许覆盖，只能新增templateId。
+7. Activiti依靠乐观锁`REV_`处理complete并发冲突，冲突自动重试。
+
+### 9.3 安全需求
+
+#### 9.3.1 API访问控制
+
+1. `/render/spatask/bind`：**仅BPMN流程内部服务账号可调用**；普通账号直接拒绝。
+2. AIRender生成接口：仅限表单设计师角色。
+3. 预览接口校验用户activity访问权限。
+
+#### 9.3.2 模板安全
+
+1. spaTemplate执行组件白名单；表达式沙箱隔离，禁止DOM、fetch、window等对象；禁止`v‑html`危险指令。
+2. AIRender输出必须经过校验器，非法内容直接拒绝入库。
+3. spaTemplate禁止硬编码后端业务URL。
+
+#### 9.3.4 审计安全
+
+1. spa_template、spatask变更写入`spa_audit_log`，记录操作人、时间、工单ID、变更快照。
+2. Activiti历史记录完整保存工单流转；GOVERN_TOPIC、COMPENSATE_EVENT全部留痕区分source来源。
+3. 已上线资产禁止物理删除，仅归档。
+
+### 9.4 可靠性 & 容灾
+
+1. MQ消息持久化，失败进入DLQ人工介入；`complete(taskId,msgId)`天然幂等。
+2. SLA Timer由Activiti JobService持久化，重启不丢失任务。
+3. AIRender故障只影响新模板生成，default基线完全不受影响。
+4. FormRenderService故障降级：流程内核不受影响，仅表单页面无法渲染；可切回default模板应急。
+5. 存储：Mongo副本集、MySQL主从、Redis高可用。
+6. SchemaAST升级定时扫描；存量旧模板允许继续运行，禁止新绑定。
+
+### 9.5 可维护性 & 可观测性
+
+#### 9.5.1 日志埋点关键字段
+
+`msgId、taskId、activityId、templateId、workOrderId、envTag、source`
+
+#### 9.5.2 监控指标
+
+- 内核：MQ堆积、Activiti Job、complete统计、SLA、GOVERN_TOPIC计数。
+- 表单DevOps：BaselineUiCheck失败数、AIRender成功失败计数、候选池工单数量、spatask变更次数、回滚次数、版本不兼容告警、模板接口响应分位。
+
+#### 9.5.3 告警策略
+
+- P1：FormRender服务整体不可用；
+- P2：候选池大量堆积、大量校验失败、大量模板版本不兼容；
+- P3通知：AIRender大模型调用失败。
+
+#### 9.5.4 故障二分法
+
+业务UI异常：ITSM工单切换spatask绑定为default模板。
+
+- default异常：业务元基线故障（分析师、架构师介入）。
+- default正常：视图资产故障，设计师修改资产重跑流水线。
+
+> 
+> spatask只是绑定指针，本身不会产生UI缺陷。
+
+### 9.6 扩展性需求
+
+1. MergeStrategy SPI可新增策略；
+2. AIRender配置化切换大模型供应商；
+3. 支持外部CI导入manual模板；
+4. envTag可扩展；
+5. 组件白名单配置化。
+
+### 9.7 约束
+
+视图模块故障**不能破坏ITSM核心流程流转**；不新增跨系统业务MQ事件；子系统不感知视图层。
+
+## 10、附录：架构风险清单
+
+| 风险点 | 风险描述 | 缓解措施 |
+| --- | --- | --- |
+| AI模板幻觉 | AIRender生成不存在fieldId、非法组件、危险表达式 | BaselineUiCheck强制校验；必须完整CI‑CD流水线；default模板兜底回滚 |
+| SchemaAST升级旧AI模板失效 | 流程定义发布SchemaAST升级，存量spaTemplate版本不兼容 | 定时扫描标记pending_review；禁止新绑定；告警通知改造；存量允许继续运行 |
+| spatask被绕过流程修改 | 人为绕过工单直接修改绑定配置 | 接口鉴权，仅BPMN服务账号写；审计日志；禁止普通账号调用bind接口 |
+| AIRender大模型服务不可用 | 无法生成新AI模板 | AI生成为可选功能；default模板完全不受影响；可切换备用大模型供应商 |
+| 模板资产数量持续膨胀 | spa_template草稿、历史模板不断累积 | 后台定期归档无用草稿；只归档不删除；资产生命周期管理 |
+
+---
+
