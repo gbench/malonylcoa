@@ -2645,6 +2645,17 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
+	 * 值的流
+	 * 
+	 * @param <T> 值元素类型
+	 * @return 值集合列表
+	 */
+	@SuppressWarnings("unchecked")
+	default <T> Stream<T> valueS() {
+		return this.valueS(e -> (T) e);
+	}
+
+	/**
 	 * 值元素集合的流
 	 * 
 	 * @param <V>    值类型
