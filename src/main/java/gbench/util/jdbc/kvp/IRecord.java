@@ -886,7 +886,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @return Optional
 	 */
 	@SuppressWarnings("unchecked")
-	default <T, U> Optional<Object> opt(final String key, final Function<T, U> mapper) {
+	default <T, U> Optional<U> opt(final String key, final Function<T, U> mapper) {
 		return this.get(key, Optional::ofNullable).map(e -> mapper.apply((T) e));
 	}
 
@@ -897,7 +897,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @param mapper 值变换函数 t->&gt; u
 	 * @return Optional
 	 */
-	default <T, U> Optional<Object> opt(final int idx, final Function<T, U> mapper) {
+	default <T, U> Optional<U> opt(final int idx, final Function<T, U> mapper) {
 		return this.opt(this.keyOfIndex(idx), mapper);
 	}
 
