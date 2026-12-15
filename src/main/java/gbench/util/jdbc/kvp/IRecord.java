@@ -881,6 +881,29 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	/**
 	 * 提取指定键名的可选值
 	 * 
+	 * @param key    字段键名
+	 * @param mapper 值变换函数 t->&gt; u
+	 * @return Optional
+	 */
+	@SuppressWarnings("unchecked")
+	default <T, U> Optional<Object> opt(final String key, final Function<T, U> mapper) {
+		return this.get(key, Optional::ofNullable).map(e -> mapper.apply((T) e));
+	}
+
+	/**
+	 * 提取指定键名索引的可选值
+	 * 
+	 * @param idx    字段编号索引,从0开始
+	 * @param mapper 值变换函数 t->&gt; u
+	 * @return Optional
+	 */
+	default <T, U> Optional<Object> opt(final int idx, final Function<T, U> mapper) {
+		return this.opt(this.keyOfIndex(idx), mapper);
+	}
+
+	/**
+	 * 提取指定键名的可选值
+	 * 
 	 * @param key 字段键名
 	 * @return Optional
 	 */
