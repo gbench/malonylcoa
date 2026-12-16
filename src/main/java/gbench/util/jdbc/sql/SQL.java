@@ -1315,31 +1315,33 @@ public class SQL {
 			System.out.println(String.format("ctsql proto before:[ %s ], adjust:[ %s ]", proto, adjust));
 		}
 
+		final Function<Object, Object> normalize = e -> { // 数据值标准化
+			final var line = String.valueOf(e);
+			final var matcher = Pattern.compile("^(\\+|\\-)?[0-9.Ee]+$") // 数字类型检测器
+					.matcher(line);
+			final var b = matcher.matches();
+			if (b && line.contains(".")) { // 浮点数
+				try {
+					return Double.parseDouble(line);
+				} catch (Exception ex) {
+					return e;
+				}
+			} else if (b) { // 整数
+				try {
+					return Integer.parseInt(line);
+				} catch (Exception ex) {
+					return e;
+				}
+			} else {
+				return e;
+			} // if
+		}; // normalize
+
 		if (adjust) { // proto
-			Object id = proto.get("id"); // 提取主键
-			final var _proto = (id == null ? proto : proto.remove("id")) // 如果存在id字段则给删除
-					.aov2rec(e -> { // 数据类型调整
-						final var line = e.toString();
-						final var matcher = Pattern.compile("^(\\+\\-)?[0-9.]+$") // 数字类型检测器
-								.matcher(line);
-						final var b = matcher.matches();
-						if (b && line.contains(".")) { // 浮点数
-							try {
-								return Double.parseDouble(line);
-							} catch (Exception ex) {
-								return e;
-							}
-						} else if (b) { // 整数
-							try {
-								return Integer.parseInt(line);
-							} catch (Exception ex) {
-								return e;
-							}
-						} else {
-							return e;
-						} // if
-					}); // aov2rec
-			__proto = REC("#id", Optional.ofNullable(id).orElse(1)).add(_proto);
+			final var id = proto.get("id"); // 提取主键
+			final var _proto = (id == null ? proto : proto.filterNot("id")) // 如果存在id字段则给删除
+					.aov2rec(normalize); // aov2rec
+			__proto = REC("#id", Optional.ofNullable(normalize.apply(id)).orElse(1)).add(_proto);
 		} // _proto
 
 		if (debug) {
