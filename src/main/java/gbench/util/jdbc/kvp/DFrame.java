@@ -895,10 +895,11 @@ public class DFrame extends LinkedRecord {
 	}
 
 	/**
+	 * 行顺序数据归集
 	 * 
-	 * @param <R>
-	 * @param collector
-	 * @return
+	 * @param <R>       结果类型
+	 * @param collector 归集器
+	 * @return R
 	 */
 	public <R> R collect2(final Collector<? super IRecord, ?, R> collector) {
 		return this.rowS().collect(collector);
