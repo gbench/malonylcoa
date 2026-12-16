@@ -895,6 +895,16 @@ public class DFrame extends LinkedRecord {
 	}
 
 	/**
+	 * 
+	 * @param <R>
+	 * @param collector
+	 * @return
+	 */
+	public <R> R collect2(final Collector<? super IRecord, ?, R> collector) {
+		return this.rowS().collect(collector);
+	}
+
+	/**
 	 * 边际统计
 	 * 
 	 * @return 返回行统计

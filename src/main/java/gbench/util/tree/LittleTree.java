@@ -162,6 +162,19 @@ public class LittleTree {
 	}
 
 	/**
+	 * 树形结构归结器(kvp.IRecord) <br>
+	 * IRecord 的 结构 (id:节点id,name:节点名称,pid:父节点id)
+	 * 
+	 * @param rootid 根节点ID
+	 * @return [a] -> rootnode
+	 */
+	public static Collector<gbench.util.jdbc.kvp.IRecord, ?, Node<gbench.util.jdbc.kvp.IRecord>> ktreeclc(
+			final Object rootid) {
+		return LittleTree.treeclc(Node.get_one(p -> p.get("id").equals(rootid)),
+				Node.get_children((p, e) -> p.get("id").equals(e.get("pid"))));
+	}
+
+	/**
 	 * 树形结构归结器(lisp.IRecord) <br>
 	 * IRecord 的 结构 (id:节点id,name:节点名称,pid:父节点id)
 	 * 
