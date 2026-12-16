@@ -2,6 +2,7 @@ package gbench.util.tree;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static gbench.util.data.DataApp.IRecord.REC;
 
@@ -157,8 +158,8 @@ public class LittleTree {
 	 * @return [a] -&gt; rootnode
 	 */
 	public static <K, V> Collector<Map<K, V>, ?, Node<Map<K, V>>> mtreeclc(final Object rootid) {
-		return LittleTree.treeclc(Node.get_one(p -> p.get("id").equals(rootid)),
-				Node.get_children((p, e) -> p.get("id").equals(e.get("pid"))));
+		return LittleTree.treeclc(Node.get_one(p -> Objects.equals(p.get("id"), rootid)),
+				Node.get_children((p, e) -> Objects.equals(p.get("id"), e.get("pid"))));
 	}
 
 	/**
@@ -170,8 +171,8 @@ public class LittleTree {
 	 */
 	public static Collector<gbench.util.jdbc.kvp.IRecord, ?, Node<gbench.util.jdbc.kvp.IRecord>> ktreeclc(
 			final Object rootid) {
-		return LittleTree.treeclc(Node.get_one(p -> p.get("id").equals(rootid)),
-				Node.get_children((p, e) -> p.get("id").equals(e.get("pid"))));
+		return LittleTree.treeclc(Node.get_one(p -> Objects.equals(p.get("id"), rootid)),
+				Node.get_children((p, e) -> Objects.equals(p.get("id"), e.get("pid"))));
 	}
 
 	/**
@@ -182,8 +183,8 @@ public class LittleTree {
 	 * @return [a] -> rootnode
 	 */
 	public static Collector<IRecord, ?, Node<IRecord>> rtreeclc(final Object rootid) {
-		return LittleTree.treeclc(Node.get_one(p -> p.get("id").equals(rootid)),
-				Node.get_children((p, e) -> p.get("id").equals(e.get("pid"))));
+		return LittleTree.treeclc(Node.get_one(p -> Objects.equals(p.get("id"), rootid)),
+				Node.get_children((p, e) -> Objects.equals(p.get("id"), e.get("pid"))));
 	}
 
 	/**
@@ -195,8 +196,8 @@ public class LittleTree {
 	 */
 	public static Collector<gbench.util.data.DataApp.IRecord, ?, Node<gbench.util.data.DataApp.IRecord>> dtreeclc(
 			final Object rootid) {
-		return LittleTree.treeclc(Node.get_one(p -> p.get("id").equals(rootid)),
-				Node.get_children((p, e) -> p.get("id").equals(e.get("pid"))));
+		return LittleTree.treeclc(Node.get_one(p -> Objects.equals(p.get("id"), rootid)),
+				Node.get_children((p, e) -> Objects.equals(p.get("id"), e.get("pid"))));
 	}
 
 }
