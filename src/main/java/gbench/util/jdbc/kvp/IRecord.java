@@ -5052,7 +5052,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecord对象。
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
@@ -5067,7 +5067,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecord对象。
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
@@ -5080,7 +5080,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecord对象。
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
@@ -5093,7 +5093,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecord对象。
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
@@ -5113,7 +5113,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	}
 
 	/**
-	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecord对象。
 	 * 
 	 * @param <T>       mapper 的数据源类型
 	 * @param <U>       mapper 的结果类型
@@ -5762,7 +5762,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * @param <O> clc 的归集结果类型
 	 * @param clc 每个 path 对应的 T类型数据序列的归集器
 	 * 
-	 * @return IRecourd {path:String,value:O}
+	 * @return IRecord {path:String,value:O}
 	 */
 	default <T, O> IRecord dfs_clc(final Collector<T, ?, O> clc) {
 		return dfs_clc(clc, e -> e);
