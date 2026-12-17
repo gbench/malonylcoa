@@ -62,7 +62,7 @@ public class JdbcIgniteTest {
 						.mapToObj(i -> uncheck(() -> rsm.getColumnLabel(i))).collect(Collectors.joining(",")));
 				final var lines = new ArrayList<IRecord>();
 				while (rs.next()) {
-					final var line = IntStream.range(1, n).mapToObj(i -> uncheck(() -> rs.getObject(i))).toArray();
+					final var line = IntStream.rangeClosed(1, n).mapToObj(i -> uncheck(() -> rs.getObject(i))).toArray();
 					lines.add(rb.get(line));
 				}
 				final var dfm = DFrame.of(lines);
