@@ -1163,8 +1163,8 @@ public class Node<T> implements INodeWriter<Node<T>> {
 	 *
 	 * @param cs 节点长处理函数
 	 */
-	public void forEach(final Consumer<Node<T>> cs) {
-		forEach(cs, this);
+	public Node<T> forEach(final Consumer<Node<T>> cs) {
+		return forEach(cs, this);
 	}
 
 	/**
