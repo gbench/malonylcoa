@@ -125,9 +125,9 @@ public class LittleTree {
 				while (itr.hasPrevious()) {// 逆序压入栈中
 					node.addChild(itr.previous());
 				}
-				// System.out.println(node+"：子节点为："+cc);
+				// System.out.println(node + "：子节点为：" + children);
 			} else {
-				// System.out.println(node+"：没有子节点");
+				// System.out.println(node + "：没有子节点");
 			} // if
 		} // while
 
