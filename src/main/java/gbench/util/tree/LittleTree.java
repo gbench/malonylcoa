@@ -118,14 +118,14 @@ public class LittleTree {
 
 		while (!stack.isEmpty()) {
 			final Node<T> node = stack.pop();
-			final List<Node<T>> cc = get_children.apply(node);
-			if (cc.size() > 0) {
-				stack.addAll(cc);
-				final var itr = cc.listIterator(cc.size());
-				while (itr.hasPrevious()) {
-					node.addChild(itr.next());
-				} // while
-					// System.out.println(node+"：子节点为："+cc);
+			final List<Node<T>> children = get_children.apply(node);
+			if (children.size() > 0) {
+				// 重要：为了保持 children 列表的原始顺序（从左到右处理），我们需要逆序压栈。这样最后一个子节点最先压入最后弹出，
+				final var itr = children.listIterator(children.size()); //
+				while (itr.hasPrevious()) {// 逆序压入栈中
+					node.addChild(itr.previous());
+				}
+				// System.out.println(node+"：子节点为："+cc);
 			} else {
 				// System.out.println(node+"：没有子节点");
 			} // if
