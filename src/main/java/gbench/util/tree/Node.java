@@ -1408,12 +1408,27 @@ public class Node<T> implements INodeWriter<Node<T>> {
 	 * @param cs   节点长处理函数
 	 * @param node 遍历的节点起始节点
 	 */
-	public static <U> void forEach(final Consumer<Node<U>> cs, Node<U> node) {
+	public static <U> Node<U> forEach(final Consumer<Node<U>> cs, Node<U> node) {
+		return forEach(cs, node, false);
+	}
+
+	/**
+	 * 节点遍历
+	 *
+	 * @param <U>  节点中的元素的类型
+	 * @param cs   节点长处理函数
+	 * @param node 遍历的节点起始节点
+	 * @param flag 是否对子节点做逆序遍历，true:逆序,true:正序
+	 * @return node本身对象
+	 */
+	public static <U> Node<U> forEach(final Consumer<Node<U>> cs, Node<U> node, final boolean flag) {
 		if (node == null || cs == null)
-			return;
+			return node;
 		cs.accept(node);
-		for (final Node<U> u : reverse(node.getChildren()))
-			forEach(cs, u);
+		final var children = node.getChildren();
+		for (final Node<U> u : !flag ? children : reverse(children))
+			forEach(cs, u, flag);
+		return node;
 	}
 
 	/**
