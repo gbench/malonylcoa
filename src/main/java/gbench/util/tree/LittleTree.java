@@ -120,10 +120,11 @@ public class LittleTree {
 			final Node<T> node = stack.pop();
 			final List<Node<T>> children = get_children.apply(node);
 			if (children.size() > 0) {
+				node.addChildren(children);
 				// 重要：为了保持 children 列表的原始顺序（从左到右处理），我们需要逆序压栈。这样最后一个子节点最先压入最后弹出，
 				final var itr = children.listIterator(children.size()); //
 				while (itr.hasPrevious()) {// 逆序压入栈中
-					node.addChild(itr.previous());
+					stack.push(itr.previous());
 				}
 				// System.out.println(node + "：子节点为：" + children);
 			} else {
