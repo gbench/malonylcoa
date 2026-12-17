@@ -5061,9 +5061,69 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 */
 	@SuppressWarnings("unchecked")
 	default <T, U> IRecord apply(final Function<KVPair<String, T>, U> mapper) {
-		final List<KVPair<String, U>> kvs = LIST(
-				this.kvs().stream().map(p -> KVPair.KVP(p._1(), mapper.apply((KVPair<String, T>) p))));
+		final List<KVPair<String, U>> kvs = LIST(this.kvs().stream().map(p -> //
+		KVPair.KVP(p._1(), mapper.apply((KVPair<String, T>) p))));
 		return KVS2REC(kvs);
+	}
+
+	/**
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 
+	 * @param <T>    mapper 的数据源类型
+	 * @param <U>    mapper 的结果类型
+	 * @param pred   keys 键名序列，不同键名用","分隔
+	 * @param mapper 对键值对儿进行数值变换的结果。
+	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
+	 */
+	default <T, U> IRecord apply(final String keys, final Function<T, U> mapper) {
+		return this.apply(keys.split("[,]+"), mapper);
+	}
+
+	/**
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 
+	 * @param <T>    mapper 的数据源类型
+	 * @param <U>    mapper 的结果类型
+	 * @param pred   keys 键名序列
+	 * @param mapper 对键值对儿进行数值变换的结果。
+	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
+	 */
+	default <T, U> IRecord apply(final String[] keys, final Function<T, U> mapper) {
+		return this.apply(Arrays.asList(keys), mapper);
+	}
+
+	/**
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 
+	 * @param <T>    mapper 的数据源类型
+	 * @param <U>    mapper 的结果类型
+	 * @param pred   keys 键名序列，不同键名用","分隔
+	 * @param mapper 对键值对儿进行数值变换的结果。
+	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
+	 */
+	@SuppressWarnings("unchecked")
+	default <T, U> IRecord apply(final Iterable<String> keys, final Function<T, U> mapper) {
+		@SuppressWarnings("rawtypes")
+		final Collection ks = switch (keys) {
+		case Collection cc -> cc;
+		default -> StreamSupport.stream(keys.spliterator(), false).limit(1000).toList();
+		};
+		final Predicate<String> pred = ks::contains;
+		return this.apply(p -> pred.test(p._1) ? (Object) mapper.apply((T) p._2) : p._2);
+	}
+
+	/**
+	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
+	 * 
+	 * @param <T>    mapper 的数据源类型
+	 * @param <U>    mapper 的结果类型
+	 * @param pred   键名过滤函数
+	 * @param mapper 对键值对儿进行数值变换的结果。
+	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
+	 */
+	@SuppressWarnings("unchecked")
+	default <T, U> IRecord apply(final Predicate<String> pred, final Function<T, U> mapper) {
+		return this.apply(p -> pred.test(p._1) ? (Object) mapper.apply((T) p._2) : p._2);
 	}
 
 	/**
