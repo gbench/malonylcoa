@@ -21,7 +21,7 @@ import java.util.stream.StreamSupport;
 /**
  * 树结构的节点。<br>
  * Node 节点为 record的值类型 做了特殊设计(根据record的键值对儿来获取节点名称,默认按顺序提取
- * name,path,Activity字段值作为getName的返回这)，不过也可以用于非IRecord的值类型 <br>
+ * name,path,Activity字段值作为getName的返回值)，不过也可以用于非IRecord的值类型 <br>
  * 注意:<br>
  * 由于Node考虑到通用性 在实现 equals做了 路径的遍历处理。这是一种效率很低的 方法。
  * 在具体使用情形中可对Node进行继承而特化出一个简单的版本，来提高效率。<br>
@@ -213,14 +213,18 @@ public class Node<T> implements INodeWriter<Node<T>> {
 		if (lambda_name != null) {
 			return lambda_name.apply(this);
 		} else {
-			final IRecord _value = IRecord.REC("name", "-"); // 默认名称
+			final IRecord _value = IRecord.REC(); // 默认值容器
 
-			if (value instanceof IRecord) {
-				_value.add(value);
-			} else if (value instanceof Map) {
-				_value.add(value);
-			} else {
-				_value.add("name", value + "");
+			if (value instanceof IRecord rec) {
+				_value.add(rec);
+			} else if (value instanceof gbench.util.jdbc.kvp.IRecord rec) {
+				_value.add(rec.toMap());
+			} else if (value instanceof gbench.util.data.DataApp.IRecord rec) {
+				_value.add(rec.toMap());
+			} else if (value instanceof Map m) {
+				_value.add(m);
+			} else { // 默认值
+				_value.add("name", String.valueOf(value));
 			} // if
 
 			Object name = null;// name 字段的值
@@ -232,11 +236,7 @@ public class Node<T> implements INodeWriter<Node<T>> {
 				} // for
 			} // if
 
-			if (name != null) {
-				return name + "";
-			} else {
-				return value + "";
-			} // if
+			return String.valueOf(name != null ? name : value);
 
 		} // lambda_name
 	}
@@ -698,11 +698,10 @@ public class Node<T> implements INodeWriter<Node<T>> {
 		@SuppressWarnings("unchecked")
 		final Predicate<T> test = p -> {
 			var flag = false;
-			try { // 强制转换成可比较类型
-				flag = Comparator.comparing(e -> (Comparable<Object>) e).compare(p, t) == 0;
-			} catch (Exception e) { // 类型转换失败
-				flag = (p == t); // 进行引用比较
-				// do nothing
+			if (p instanceof Comparable && t != null && p.getClass() == t.getClass()) {
+				flag = ((Comparable<Object>) p).compareTo(t) == 0;
+			} else {
+				flag = (p == t);
 			}
 			return flag;
 		};
@@ -949,7 +948,7 @@ public class Node<T> implements INodeWriter<Node<T>> {
 		final List<Node<T>> children = this.getChildren(Objects::nonNull);
 		if (children.size() == 0)
 			return 1;
-		return children.parallelStream().map(Node::height).collect(Collectors.summarizingInt(e -> e)).getMax() + 1;
+		return children.stream().map(Node::height).collect(Collectors.summarizingInt(e -> e)).getMax() + 1;
 	}
 
 	/**
@@ -1326,7 +1325,9 @@ public class Node<T> implements INodeWriter<Node<T>> {
 	 */
 	@Override
 	public boolean equals(final Object obj) {
-		if (this.hashCode() != obj.hashCode())
+		if (obj == null)
+			return false;
+		else if (this.hashCode() != obj.hashCode())
 			return false;
 		if (obj instanceof Node) {// 类型相互一致才进行比较
 			@SuppressWarnings("unchecked")
@@ -1553,7 +1554,7 @@ public class Node<T> implements INodeWriter<Node<T>> {
 
 		final Function<Node<T>, Stream<Node<T>>> mapper = node -> {
 			if (node == null) {
-				return null;
+				return Stream.empty();
 			}
 
 			final int p = path.indexOf("/");// 产品路径 backslash 位置 pos
@@ -1630,7 +1631,7 @@ public class Node<T> implements INodeWriter<Node<T>> {
 	 */
 	public static <T> List<T> reverse(final List<T> list) {
 		final var _list = new ArrayList<>(list); // 构造一个复制品
-		Collections.reverse(list);
+		Collections.reverse(_list);
 		return _list;
 	}
 
