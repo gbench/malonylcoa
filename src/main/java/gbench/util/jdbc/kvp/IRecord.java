@@ -5071,7 +5071,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
-	 * @param pred   keys 键名序列，不同键名用","分隔
+	 * @param keys   keys 键名序列，不同键名用","分隔
 	 * @param mapper 对键值对儿进行数值变换的结果。
 	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
 	 */
@@ -5084,7 +5084,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
-	 * @param pred   keys 键名序列
+	 * @param keys   keys 键名序列
 	 * @param mapper 对键值对儿进行数值变换的结果。
 	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
 	 */
@@ -5097,7 +5097,7 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	 * 
 	 * @param <T>    mapper 的数据源类型
 	 * @param <U>    mapper 的结果类型
-	 * @param pred   keys 键名序列，不同键名用","分隔
+	 * @param keys   keys 键名序列，不同键名用","分隔
 	 * @param mapper 对键值对儿进行数值变换的结果。
 	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
 	 */
@@ -5115,15 +5115,15 @@ public interface IRecord extends Serializable, Comparable<IRecord>, Iterable<KVP
 	/**
 	 * 把函数mapper 应用到 键值列表进行变换，返回一个新的IRecourd对象。
 	 * 
-	 * @param <T>    mapper 的数据源类型
-	 * @param <U>    mapper 的结果类型
-	 * @param pred   键名过滤函数
-	 * @param mapper 对键值对儿进行数值变换的结果。
+	 * @param <T>       mapper 的数据源类型
+	 * @param <U>       mapper 的结果类型
+	 * @param keys_pred 合规键名过滤函数
+	 * @param mapper    对键值对儿进行数值变换的结果。
 	 * @return 与当前的键名相同的record 但是键值使用mapper进行变换了后的结果。
 	 */
 	@SuppressWarnings("unchecked")
-	default <T, U> IRecord apply(final Predicate<String> pred, final Function<T, U> mapper) {
-		return this.apply(p -> pred.test(p._1) ? (Object) mapper.apply((T) p._2) : p._2);
+	default <T, U> IRecord apply(final Predicate<String> keys_pred, final Function<T, U> mapper) {
+		return this.apply(p -> keys_pred.test(p._1) ? (Object) mapper.apply((T) p._2) : p._2);
 	}
 
 	/**
