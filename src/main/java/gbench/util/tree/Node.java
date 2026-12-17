@@ -1427,7 +1427,7 @@ public class Node<T> implements INodeWriter<Node<T>> {
 			return Stream.of();
 		}
 
-		final Stack<Node<U>> stack = new Stack<>();
+		final Deque<Node<U>> stack = new ArrayDeque<>(); // 使用 ArrayDeque 作为栈，性能优于 Stack
 		final AtomicInteger ar = new AtomicInteger(0);
 		stack.push(node);
 		return Stream.iterate(node, e -> ar.get() > -1, e -> { //

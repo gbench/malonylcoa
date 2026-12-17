@@ -6,9 +6,10 @@ import java.util.Objects;
 
 import static gbench.util.data.DataApp.IRecord.REC;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Stack;
+import java.util.Deque;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -112,16 +113,19 @@ public class LittleTree {
 			final Function<Node<T>, List<Node<T>>> get_children) {
 
 		final Node<T> root = sup_root.get();
-		final Stack<Node<T>> stack = new Stack<>();
+		final Deque<Node<T>> stack = new ArrayDeque<>(); // 2. 使用 ArrayDeque 作为栈，性能优于 Stack
 		stack.push(root);// 根节点入栈，随后开始进行子节点遍历
 
-		while (!stack.empty()) {
+		while (!stack.isEmpty()) {
 			final Node<T> node = stack.pop();
 			final List<Node<T>> cc = get_children.apply(node);
 			if (cc.size() > 0) {
 				stack.addAll(cc);
-				node.addChildren(cc);
-				// System.out.println(node+"：子节点为："+cc);
+				final var itr = cc.listIterator(cc.size());
+				while (itr.hasPrevious()) {
+					node.addChild(itr.next());
+				} // while
+					// System.out.println(node+"：子节点为："+cc);
 			} else {
 				// System.out.println(node+"：没有子节点");
 			} // if
