@@ -384,6 +384,20 @@ public class MyDataApp extends DataApp {
 	}
 
 	/**
+	 * update SQL 语句
+	 *
+	 * @param name        表名
+	 * @param rec         数据元素
+	 * @param whereClause where 条件, 键名之间 使用 and 进行连接, (key1=value1 and key2=value2
+	 *                    and ...)
+	 * @param flag        是否单引号'进行转义, true 转义,false 不转义
+	 * @return insert SQL 语句 流
+	 */
+	public static String upsql(final String name, final IRecord rec, final IRecord whereClause, final boolean flag) {
+		return update_sql(name, rec, whereClause, flag);
+	}
+
+	/**
 	 * update SQL 语句 ( 对单引号'进行转义)
 	 *
 	 * @param name        表名
@@ -402,6 +416,19 @@ public class MyDataApp extends DataApp {
 				.collect(Collectors.joining(" and "));
 
 		return update_sql(name, rec, where_clause, true);
+	}
+
+	/**
+	 * update SQL 语句 ( 对单引号'进行转义)
+	 *
+	 * @param name        表名
+	 * @param rec         数据元素
+	 * @param whereClause where 条件, 键名之间 使用 and 进行连接, (key1=value1 and key2=value2
+	 *                    and ...)
+	 * @return insert SQL 语句 流
+	 */
+	public static String upsql(final String name, final IRecord rec, final IRecord whereClause) {
+		return update_sql(name, rec, whereClause);
 	}
 
 	/**
