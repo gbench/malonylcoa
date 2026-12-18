@@ -1,11 +1,16 @@
 package gbench.util.data;
 
 import java.io.PrintWriter;
+import java.security.Timestamp;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -200,6 +205,34 @@ public class MyDataApp extends DataApp {
 	}
 
 	/**
+	 * create table sql
+	 * 
+	 * @param name  表名
+	 * @param proto 数据原型,各个字段的数据定义
+	 * @return create table sql
+	 */
+	public static String ctsql(final String name, final IRecord rec) {
+		if (null == rec)
+			return null;
+		final var buffer = new StringBuilder();
+		buffer.append("create table %s (\n\t".formatted(name));
+		buffer.append(rec.tupleS().map(e -> e.fmap2(o -> {
+			@SuppressWarnings("rawtypes")
+			final Class clazz = e == null ? Object.class : o.getClass();
+			return MyDataApp.javaType2SqlType(clazz, 256);
+		})).map(e -> {
+			final var s = switch (e._1.toLowerCase()) {
+			case "id" -> "%s %s %s".formatted(e._1, e._2, e._2 //
+					.matches("INT|LONG|BIGINT") ? "PRIMARY KEY AUTO_INCREMENT" : "");
+			default -> "%s %s".formatted(e._1, e._2);
+			};
+			return s;
+		}).collect(Collectors.joining(",\n\t")));
+		buffer.append("\n)");
+		return buffer.toString();
+	}
+
+	/**
 	 * sql 语句流 <br>
 	 * 示例:<br>
 	 * MyDataApp.create_table("t_user", "id", "INT", "name", "VARCHAR(64)",
@@ -291,6 +324,17 @@ public class MyDataApp extends DataApp {
 	 */
 	public static String insert_sql(final String name, final IRecord... recs) {
 		return insert_sql(name, Arrays.asList(recs));
+	}
+
+	/**
+	 * insert SQL 语句( 对单引号'进行转义)
+	 *
+	 * @param name 表名
+	 * @param rec  数据元素
+	 * @return insert SQL 语句 流
+	 */
+	public static String insql(final String name, final IRecord... recs) {
+		return insert_sql(name, recs);
 	}
 
 	/**
@@ -393,6 +437,40 @@ public class MyDataApp extends DataApp {
 	 */
 	public static String update_sql(final String name, final IRecord rec, final String where_clause) {
 		return update_sql(name, rec, where_clause, true);
+	}
+
+	/**
+	 * javaType转sqlType
+	 * 
+	 * @param cls  JAVA类名
+	 * @param size 类型参数的长度
+	 * @return 对应于cls的SQL 数据类型
+	 */
+	public static String javaType2SqlType(final Class<?> cls, final Number size) {
+		if (cls.equals(Double.class) || cls.equals(double.class) || cls.equals(Float.class)
+				|| cls.equals(float.class)) {
+			return "DOUBLE";
+		} else if (cls.equals(Boolean.class) || cls.equals(boolean.class)) {
+			return "TINYINT";
+		} else if (cls.equals(Character.class) || cls.equals(char.class)) {
+			return "VARCHAR(12)";// 字节
+		} else if (cls.equals(Integer.class) || cls.equals(int.class) || cls.equals(Short.class)
+				|| cls.equals(short.class)) {
+			return "INT";
+		} else if (cls.equals(Long.class) || cls.equals(long.class)) {
+			return "BIGINT";
+		} else if (cls.equals(LocalDate.class)) {
+			return "DATE";
+		} else if (cls.equals(Date.class) || cls.equals(Timestamp.class) || cls.equals(LocalDateTime.class)
+				|| cls.equals(LocalTime.class)) {
+			// return "TIMESTAMP";
+			return "DATETIME";
+		} else if (Map.class.isAssignableFrom(cls) || IRecord.class.isAssignableFrom(cls)
+				|| ((cls instanceof Class<?>) && Iterable.class.isAssignableFrom(cls))) {
+			return "JSON";
+		} else {
+			return "VARCHAR(%s)".formatted(size == null ? 512 : size.intValue());
+		}
 	}
 
 }

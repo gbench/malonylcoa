@@ -283,7 +283,7 @@ public final class ERDLEngine {
 		final List<KeyDef> commonKeys = new ArrayList<>(); // $entity：铺给所有表（含关系表）
 		final List<KeyDef> entityKeys = new ArrayList<>(); // #entity：只铺给实体表（非关系表）
 		final LinkedHashSet<String> entitySet = new LinkedHashSet<>(); // 保序，保证输出可复现
-		final Set<String> relationSet = new HashSet<>(); // 关系表：C2Ps 中 parent 数 > 1 的 child
+		final LinkedHashSet<String> relationSet = new LinkedHashSet<>(); // 关系表：C2Ps 中 parent 数 > 1 的 child
 		final List<StmtClass> stmts = new ArrayList<>();
 
 		// 预扫描：收集实体名、$entity/#entity 公共字段，以及关系表判定所需的 C2Ps 结构。
@@ -327,11 +327,16 @@ public final class ERDLEngine {
 			}
 		}
 
-		// ① $entity 通配：给每张表（含关系表）铺公共字段（带类型）
-		for (String t : entitySet)
+		// ① $entity 通配：给每张表（含关系表）铺公共字段（带类型）。
+		// 关键：极简链（如 user+,role+,permission+）合成的 t_user_role / t_role_permission
+		// 只登记在 relationSet 中，并不在 entitySet 里——若只遍历 entitySet，关系表就被漏掉，
+		// $entity 便不是「对所有表有效」。故此处取 entitySet ∪ relationSet 的全集。
+		final LinkedHashSet<String> allTables = new LinkedHashSet<>(entitySet);
+		allTables.addAll(relationSet);
+		for (String t : allTables)
 			applyKeys(ir.table(t), commonKeys);
 		// ①' #entity 通配：只给实体表（非关系表）铺字段
-		for (String t : entitySet)
+		for (String t : allTables)
 			if (!relationSet.contains(t))
 				applyKeys(ir.table(t), entityKeys);
 
@@ -445,8 +450,9 @@ public final class ERDLEngine {
 			rm.addKey(b.name + "_id");
 			if (nnB)
 				rm.notNullKeys.add(b.name + "_id");
-			ir.table(tableName(a.name));
-			ir.table(tableName(b.name));
+			// 链中实体表的结构性主键：即使整条 erdesc 不带 $entity，也不产出「零列」空表
+			ir.table(tableName(a.name)).addKey("id");
+			ir.table(tableName(b.name)).addKey("id");
 			propagate = a.propagate;
 		}
 	}
@@ -703,13 +709,41 @@ public final class ERDLEngine {
 
 	/** 类型解析：key^type（或 ^{type} / :type）优先，否则默认 varchar(256)；xxx_id / id 用 INT。 */
 	public String typeOf(TableMeta t, String key) {
+		if (t.explicitType.containsKey(key))
+			return t.explicitType.get(key); // id^bigint 等显式类型优先
 		if (key.equals("id"))
 			return "INT";
-		if (t.explicitType.containsKey(key))
-			return t.explicitType.get(key);
 		if (key.endsWith("_id"))
 			return "INT";
 		return DEFAULT_TYPE;
+	}
+
+	/** id 主键为整型（INT/INTEGER/LONG/BIGINT，含 SMALLINT/MEDIUMINT/TINYINT）时可自增，输出 AUTO_INCREMENT。 */
+	static boolean autoIncrementable(String type) {
+		if (type == null)
+			return false;
+		switch (type.trim().toLowerCase()) {
+		case "int":
+		case "integer":
+		case "long":
+		case "bigint":
+		case "smallint":
+		case "mediumint":
+		case "tinyint":
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	/** 列类型：外键列跟随父表 id 的类型（保证 REFERENCES 两侧类型一致），其余按 {@link #typeOf}。 */
+	private String columnType(ErdInfo ir, TableMeta t, String k) {
+		if (k.endsWith("_id")) {
+			final String ref = tableName(k.substring(0, k.length() - 3));
+			if (ir.containsKey(ref))
+				return typeOf(ir.get(ref), "id");
+		}
+		return typeOf(t, k);
 	}
 
 	/**
@@ -761,10 +795,14 @@ public final class ERDLEngine {
 			final List<String> cols = new ArrayList<>();
 			for (String k : t.keys) {
 				if (k.equals("id")) {
-					cols.add("  " + quote(k) + " INT PRIMARY KEY");
+					final String idType = typeOf(t, k);
+					String idCol = "  " + quote(k) + " " + idType + " PRIMARY KEY";
+					if (autoIncrementable(idType))
+						idCol += " AUTO_INCREMENT"; // 整型主键可自增（MySQL 语法）
+					cols.add(idCol);
 					continue;
 				}
-				String col = "  " + quote(k) + " " + typeOf(t, k);
+				String col = "  " + quote(k) + " " + columnType(ir, t, k);
 				if (k.endsWith("_id")) {
 					final String ref = tableName(k.substring(0, k.length() - 3));
 					if (ir.containsKey(ref)) {

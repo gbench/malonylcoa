@@ -5,8 +5,18 @@ import static gbench.util.io.Output.println;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import static gbench.util.data.DataApp.*;
+import static gbench.util.array.INdarray.*;
+import static gbench.util.data.DataApp.IRecord.REC;
+import static gbench.util.data.MyDataApp.ctsql;
+import static gbench.util.data.MyDataApp.insql;
 
+import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ERDLEngine;
+import static gbench.util.data.DataApp.IRecord;
+
+import java.time.LocalDateTime;
+import java.util.function.*;
 
 /**
  * <pre>
@@ -58,14 +68,63 @@ import gbench.util.data.erdl.ERDLEngine;
 public class ErdlTest {
 
 	@Test
+	public void qux() {
+		final var zhangsan = REC("id", 1, "name", "zhangsan", "password", 1234556, "sex", "男", "birth",
+				LocalDateTime.now().minusYears(10));
+		final var ctsql = ctsql("t_user", zhangsan);
+		final var insql = insql("t_user", zhangsan);
+		println(ctsql);
+		println(insql);
+		final var dataApp = new MyDataApp(h2_rec);
+		dataApp.sqlexecute(ctsql);
+		dataApp.sqlexecute(insql);
+		println(dataApp.sqldframe("select * from t_user"));
+
+	}
+
+	@Test
+	public void quz() {
+		final var dataApp = new MyDataApp(h2_rec);
+		final var eng = new ERDLEngine();
+		final var erdesc = "user+,role+,permission+;$entity(id,name);#entity(description:text)";
+		final var rbac_erd = eng.compile(erdesc);
+		final var user_rb = IRecord.rb("id,name");
+		final var user_role_rb = IRecord.rb("id,name,user_id,role_id");
+		final var role_rb = IRecord.rb("id,name");
+		final var role_perm_rb = IRecord.rb("id,name,role_id,permission_id");
+		final var perm_rb = IRecord.rb("id,name");
+
+		//
+		println("erdesc", erdesc);
+		println("ddl", rbac_erd.ddl());
+
+		dataApp.sqlexecute(rbac_erd.ddl()); // 定义语句
+		dataApp.sqlexecute(insql("t_user", user_rb.get(1, "zhangsan")));
+		dataApp.sqlexecute(insql("t_role", role_rb.get(1, "销售")));
+		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(1, "张三/销售", 1, 1)));
+
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(1, "开单")));
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(2, "出差")));
+
+		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(1, "销售/开单", 1, 1)));
+		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(2, "销售/出差", 1, 2)));
+
+		println("show tables", dataApp.sqldframe("show tables"));
+		println("user(id)->permission:1", dataApp.sqldframe(rbac_erd.query("user(id)->permission", 1)));
+
+	}
+
+	@Test
 	public void foo() {
 		final var eng = new ERDLEngine();
 		final var erd = eng.compile("user+,role+,permission+;$entity(id,name)");
 		final var sql_id = erd.query("user(id)->permission", 1);
 		final var sql_name = erd.query("user(name)->permission", "zhangsan");
+		eng.findPath("user", "permission", erd.edges());
 		println("sql_id", sql_id);
 		println("sql_name", sql_name);
-		println("erd", erd.ddl());
+
+		// println("erd", erd.ddl());
 	}
 
 	@Test
@@ -99,5 +158,9 @@ public class ErdlTest {
 			println("ddl", erd.ddl());
 		});
 	}
+
+	final IRecord h2_rec = IRecord.REC("url",
+			String.format("jdbc:h2:mem:%s2;MODE=MYSQL;DB_CLOSE_DELAY=-1;database_to_upper=false;", "malonylcoa"),
+			"driver", "org.h2.Driver", "user", "root", "password", "123456");
 
 }
