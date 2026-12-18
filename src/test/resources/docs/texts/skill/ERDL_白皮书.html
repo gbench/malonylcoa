@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERDL 白皮书 — 一门建模与检索同源的微型语言</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212b; --ink:#e6e8ec; --muted:#9aa3b2;
+    --line:#2a2f3a; --accent:#5ea0ff; --accent2:#7ee0c0; --warn:#ffcf6b; --bad:#ff8f8f;
+    --code:#0b0d11; --kw:#c792ea; --str:#c3e88d; --num:#f78c6c; --cm:#6b7280; --fn:#82aaff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.75;font-size:15.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  header.hero{padding:64px 0 40px;border-bottom:1px solid var(--line);
+    background:radial-gradient(1200px 400px at 20% -10%,rgba(94,160,255,.15),transparent)}
+  .badge{display:inline-block;font-size:12px;letter-spacing:2px;color:var(--accent);
+    border:1px solid var(--line);padding:4px 10px;border-radius:999px;margin-bottom:18px}
+  h1{font-size:38px;line-height:1.2;margin:0 0 14px;font-weight:800;letter-spacing:-.5px}
+  h1 .sub{color:var(--accent);font-weight:700}
+  .lede{font-size:17px;color:var(--muted);max-width:760px;margin:0}
+  .meta{margin-top:22px;font-size:13px;color:var(--muted)}
+  .meta code{background:var(--panel);padding:2px 7px;border-radius:5px;border:1px solid var(--line)}
+  layout,.layout{display:grid;grid-template-columns:232px 1fr;gap:40px;align-items:start;padding:36px 0 80px}
+  nav.toc{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;
+    font-size:13.5px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  nav.toc h4{margin:0 0 10px;font-size:12px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+  nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:5px 8px;border-radius:6px;opacity:.82}
+  nav.toc a:hover{background:var(--panel2);opacity:1;color:var(--accent)}
+  nav.toc a.sub{padding-left:20px;font-size:12.5px;color:var(--muted)}
+  main{min-width:0}
+  section{margin:0 0 46px;scroll-margin-top:24px}
+  h2{font-size:25px;margin:0 0 6px;font-weight:750;letter-spacing:-.3px;
+    padding-bottom:10px;border-bottom:1px solid var(--line)}
+  h2 .n{color:var(--accent);font-weight:700;margin-right:10px;font-variant-numeric:tabular-nums}
+  h3{font-size:18.5px;margin:26px 0 8px;font-weight:700}
+  h4{font-size:15.5px;margin:18px 0 6px;color:var(--accent2);font-weight:700}
+  p{margin:10px 0}
+  .muted{color:var(--muted)}
+  a{color:var(--accent)}
+  code{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:.9em;
+    background:#20242e;padding:2px 6px;border-radius:5px;border:1px solid var(--line);color:#e6e8ec}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px 18px;
+    overflow:auto;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;line-height:1.6}
+  pre code{background:none;border:none;padding:0;color:#d6dae2}
+  .kw{color:var(--kw)} .str{color:var(--str)} .num{color:var(--num)} .cm{color:var(--cm)} .fn{color:var(--fn)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}nav.toc{display:none}.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);font-weight:700;color:var(--ink)}
+  td code{font-size:.86em}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:700;letter-spacing:.5px}
+  .tag.ok{background:rgba(126,224,192,.14);color:var(--accent2);border:1px solid rgba(126,224,192,.3)}
+  .tag.no{background:rgba(255,207,107,.12);color:var(--warn);border:1px solid rgba(255,207,107,.3)}
+  .tag.plan{background:rgba(94,160,255,.12);color:var(--accent);border:1px solid rgba(94,160,255,.3)}
+  .note{border-left:3px solid var(--accent);background:rgba(94,160,255,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .warn{border-left:3px solid var(--warn);background:rgba(255,207,107,.06);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .pipe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0;font-size:13px}
+  .pipe .box{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .pipe .arw{color:var(--accent);font-weight:700}
+  .pipe .box.hl{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .kbd{font-size:12px;background:#20242e;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+  .flow{font-family:monospace;font-size:12.5px;white-space:pre;overflow:auto;background:var(--code);
+    border:1px solid var(--line);border-radius:10px;padding:16px;line-height:1.5}
+  .toc-actions{margin-top:10px}
+  .legend{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  footer{border-top:1px solid var(--line);padding:28px 0 60px;color:var(--muted);font-size:13px}
+  .bigquote{font-size:17px;color:var(--ink);border-left:3px solid var(--accent2);
+    padding:6px 0 6px 18px;margin:18px 0;font-style:italic}
+  .srclink{font-size:12px;color:var(--muted)}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:10px 0}
+  summary{cursor:pointer;font-weight:600;padding:10px 0}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">LANGUAGE SPEC · WHITE PAPER</span>
+    <h1>ERDL <span class="sub">白皮书</span></h1>
+    <p class="lede">ERDL（ER Definition &amp; Retrieval Language）是一门把<strong>数据建模</strong>与<strong>数据检索</strong>统一到同一份中间表示（IR）之上的微型语言。它可以用一行 DSL 定义一个库的 schema，也可以用一行 DSL 表达一次跨表检索；两者从同一份 <code>erdinfo</code> 编译而来，因此<strong>建模与检索天然同源、不可能不一致</strong>。</p>
+    <div class="meta">
+      规格版本 <code>0.1 (draft)</code> · 参考实现 <code>HrTest.java / ErDslHelper</code> ·
+      实现状态：检索后端 <span class="tag ok">已跑通</span> · 建模后端 <span class="tag no">规格已定</span> · 归一化器 <span class="tag plan">待实现</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc">
+    <h4>目录</h4>
+    <a href="#abstract">0 · 摘要与设计哲学</a>
+    <a href="#arch">1 · 总体架构（编译器视角）</a>
+    <a href="#ir">2 · 中间表示 IR（erdinfo）</a>
+    <a href="#conv">3 · 命名与结构约定</a>
+    <a href="#syntax-def">4 · 前端语法：defkeys</a>
+    <a href="#syntax-proto">5 · 前端语法：protofks</a>
+    <a href="#propagate">6 · 约束传播（+ 与 _）</a>
+    <a href="#query">7 · 检索语法（queryplan）</a>
+    <a href="#graph">8 · 图模型与 BFS</a>
+    <a href="#backend-sql">9 · 后端：SQL 生成</a>
+    <a href="#backend-ddl">10 · 后端：DDL 生成（规格）</a>
+    <a href="#types">11 · 类型系统</a>
+    <a href="#normalize">12 · 归一化器 protofks2defkeys</a>
+    <a href="#impl">13 · 参考实现指南</a>
+    <a href="#limits">14 · 已知边界与风险</a>
+    <a href="#roadmap">15 · 实现路线图</a>
+    <a href="#appendix">附录 · 完整 EBNF</a>
+  </nav>
+
+  <main>
+    <section id="abstract">
+      <h2><span class="n">0</span>摘要与设计哲学</h2>
+      <p>ERDL 并非查询器，也非单纯的 DDL 方言，而是一门<strong>同时具备「建模」与「检索」两个面的微型语言</strong>。它的核心主张只有一条：</p>
+      <p class="bigquote">schema 与 query 从同一份描述编译而来 —— 建模与检索同源，因此结构性一致。</p>
+      <p>传统做法里，建表（Flyway / DDL）与查询（ORM / HQL）是两个独立工具，靠「数据库」这个外部存储间接对齐；schema 变更可能悄悄破坏查询，而编译器无从察觉。ERDL 让两者共用同一 IR（<code>erdinfo</code>）：查询能走的路径必然是 schema 里真实存在的外键边，schema 里没有的关系在语法上根本表达不出来。</p>
+      <h4>四条贯穿始终的设计原则</h4>
+      <table>
+        <tr><th>原则</th><th>体现</th></tr>
+        <tr><td><strong>约定优于配置</strong></td><td>外键靠 <code>_id</code>、表名靠 <code>t_</code> 前缀、主键隐含 <code>id</code>、类型默认 <code>varchar(256)</code> —— 能约定进语法的，绝不写进语法</td></tr>
+        <tr><td><strong>事实 / 方向分离</strong></td><td><code>FkEdge</code>（无向物理事实）与 <code>EdgeNode</code>（有向遍历语义）分开，让图算法与领域解耦</td></tr>
+        <tr><td><strong>精简度光谱</strong></td><td>从四行完整形态到 <code>user+,role</code> 极简形态，紧凑度交给使用者按数据规模自选</td></tr>
+        <tr><td><strong>约束可传播</strong></td><td><code>+</code> 是可沿链条传递的状态位，<code>_</code> 是阻断闸门（灵感取自 R 的循环索引补齐）</td></tr>
+      </table>
+    </section>
+
+    <section id="arch">
+      <h2><span class="n">1</span>总体架构（编译器视角）</h2>
+      <p>ERDL 具备一门语言的完整构件：词法、语法、语义、IR、前端、后端。按编译器结构摆放如下：</p>
+      <div class="flow">
+       ┌───────────── 前端 (Frontend) ─────────────┐   ┌─── 归一化 ───┐   ┌─────────── 后端 (Backend) ───────────┐
+                                                                                                      
+       手写 defkeys  ──┐                            
+                         ├─▶  erdinfo (IR)  ──▶  queryplan   ✅ 已跑通   (SQL 查询)
+       手写 protofks ──┤       (IRecord)     ├─▶  tableschema ⬜ 规格已定 (DDL 建表)
+                        │                      └─▶  (未来) ORM / 文档 / 迁移
+       库自省 (null) ───┘                          ▲
+                                           protofks2defkeys ⬜ 待实现（枢纽）
+      </div>
+      <div class="pipe">
+        <span class="box">erdesc 文本</span><span class="arw">→</span>
+        <span class="box">parse（正则）</span><span class="arw">→</span>
+        <span class="box hl">erdinfo (IR)</span><span class="arw">→</span>
+        <span class="box">collectColumns</span><span class="arw">→</span>
+        <span class="box">inferEdges</span><span class="arw">→</span>
+        <span class="box">findPath (BFS)</span><span class="arw">→</span>
+        <span class="box">buildSql</span><span class="arw">→</span>
+        <span class="box">SQL</span>
+      </div>
+      <table>
+        <tr><th>层</th><th>构件</th><th>状态</th><th>说明</th></tr>
+        <tr><td>词法</td><td>正则 <code>\s*([-_a-zA-Z0-9]+)\s*(\(\s*([^)]*)\s*\))?\s*</code></td><td><span class="tag ok">✅</span></td><td>仅 defkeys；protofks 需新词法</td></tr>
+        <tr><td>语法</td><td>defkeys / protofks / 查询 DSL</td><td><span class="tag plan">部分</span></td><td>defkeys + 查询可跑；protofks 仅规格</td></tr>
+        <tr><td>语义</td><td><code>_id</code> 外键 / <code>t_</code> 前缀 / <code>+</code> 约束 / <code>$entity</code> / 传播</td><td><span class="tag ok">✅</span></td><td>定义在注释与本文</td></tr>
+        <tr><td>IR</td><td><code>erdinfo</code> (IRecord)</td><td><span class="tag ok">✅</span></td><td>富中间态，多后端共享</td></tr>
+        <tr><td>归一化</td><td><code>protofks2defkeys</code></td><td><span class="tag no">⬜</span></td><td>语言枢纽</td></tr>
+        <tr><td>后端 1</td><td>queryplan → SQL</td><td><span class="tag ok">✅</span></td><td>已跑通</td></tr>
+        <tr><td>后端 2</td><td>defkeys2ddl → DDL</td><td><span class="tag no">⬜</span></td><td>规格已定</td></tr>
+        <tr><td>前端 2</td><td>库自省（<code>null</code> erdesc）</td><td><span class="tag no">⬜</span></td><td>需全表读权限</td></tr>
+        <tr><td>类型系统</td><td>默认 <code>varchar(256)</code> / <code>^{type}</code></td><td><span class="tag no">⬜</span></td><td>仅约定</td></tr>
+      </table>
+    </section>
+
+    <section id="ir">
+      <h2><span class="n">2</span>中间表示 IR（erdinfo）</h2>
+      <p><code>erdinfo</code> 是 ERDL 的 IR，类型上是一个 <code>IRecord</code>（有序键值记录，可按 <code>kvs()</code> 迭代）。它以<strong>表名为键</strong>，每个值又是一条记录，固定携带三个字段：</p>
+      <pre><code><span class="cm">// erdinfo : IRecord</span>
+{
+  <span class="str">"t_user_role"</span> : { <span class="kw">name</span>: <span class="str">"t_user_role"</span>,
+                     <span class="kw">keys</span>: [<span class="str">"id"</span>,<span class="str">"name"</span>,<span class="str">"user_id"</span>,<span class="str">"role_id"</span>],
+                     <span class="kw">data</span>: &lt;DFrame 样本前 5 行&gt; },
+  ...
+}</code></pre>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>用途</th><th>消费方</th></tr>
+        <tr><td><code>name</code></td><td>String</td><td>表名（含 <code>t_</code> 前缀）</td><td>图节点、SQL、DDL</td></tr>
+        <tr><td><code>keys</code></td><td>List&lt;String&gt;</td><td>字段清单（defkeys 展开后的完整列）</td><td><code>collectColumns</code> → 建图、DDL</td></tr>
+        <tr><td><code>data</code></td><td>DFrame</td><td>样本数据（<code>select * limit 5</code>）</td><td>JSON 视图 / 调试；建图时不读</td></tr>
+      </table>
+      <div class="note"><strong>为什么 <code>data</code> 存在？</strong> 它让 <code>erdinfo</code> 同时是「schema 描述」与「可查数据载体」——同一份 IR 既喂图/DDL，也可序列化成人看的 JSON（注释里那行被注释的 <code> MyJson::toJson</code> 即此开关）。代价：解析 erdesc 时会顺手打 N 次库。</div>
+      <h4>IR 的三个不可变领域原语（record）</h4>
+      <pre><code><span class="kw">record</span> <span class="fn">Query</span>(String startEntity, String startColumn, String endEntity, <span class="kw">boolean</span> multi)
+<span class="kw">record</span> <span class="fn">FkEdge</span>(String childTable, String fkColumn, String parentTable, String pkColumn) {
+    <span class="kw">boolean</span> <span class="fn">isChildToParent</span>(String from) { <span class="kw">return</span> childTable.equals(from); }
+    String <span class="fn">other</span>(String cur) { <span class="kw">return</span> cur.equals(childTable) ? parentTable : childTable; }
+}
+<span class="kw">private record</span> <span class="fn">EdgeNode</span>(String to, FkEdge edge) {}  <span class="cm">// to = 进入方式（非目标节点）</span></code></pre>
+    </section>
+
+    <section id="conv">
+      <h2><span class="n">3</span>命名与结构约定</h2>
+      <p>这些约定是「代码无法表达、只活在注释与本文里」的契约。<strong>改任何一条都要同步改上下解析器，而编译器不会提醒你。</strong></p>
+      <table>
+        <tr><th>约定</th><th>规则</th><th>兑现位置</th></tr>
+        <tr><td>表名前缀</td><td>逻辑名 <code>user</code> ↔ 物理表 <code>t_user</code></td><td><code>tableName()</code> / <code>alias()</code></td></tr>
+        <tr><td>外键列名</td><td><code>${entity}_id</code> → 引用 <code>t_${entity}.id</code></td><td><code>inferEdges()</code></td></tr>
+        <tr><td>主键</td><td>每表（含关系表）隐含结构性主键 <code>id</code></td><td><code>buildSql</code> 默认过滤列</td></tr>
+        <tr><td>实体统一</td><td>关系表本身也是一个 <code>${entity}</code>，可再被引用</td><td>图节点统一</td></tr>
+        <tr><td><code>+</code> 约束</td><td>外键引用强绑定 = NOT NULL</td><td>protofks（DDL 用，查询不读）</td></tr>
+        <tr><td><code>$entity</code></td><td>通配符：作用于所有表的公共字段模板</td><td>protofks2defkeys</td></tr>
+      </table>
+      <div class="warn"><strong>约定冲突风险：</strong> <code>user_id</code> 一律按约定指向 <code>t_user</code>；若实际指向别的表则误判。非标准命名外键（<code>uid</code>/<code>ref_user</code>）识别不到。约定简化书写的同时，也锁死了灵活性。</div>
+    </section>
+
+    <section id="syntax-def">
+      <h2><span class="n">4</span>前端语法：defkeys</h2>
+      <p>defkeys（defined keys）直接列出每张表的完整字段。这是<strong>当前解析器唯一能吃的形态</strong>。</p>
+      <pre><code><span class="cm">// 语法：表定义以 ; 或换行分隔</span>
+t_user(id,name);
+t_role(id,name);
+t_user_role(id,name,user_id,role_id);
+t_permission(id,name);
+t_role_permission(id,name,role_id,permission_id);</code></pre>
+      <p>语法规则：每条为 <code>表名(键序列)</code>，键以逗号分隔；括号可省（此时 keys 为空）；空行与不匹配行被静默丢弃。</p>
+      <h4>解析流水线（erd_parser，Function&lt;String,IRecord&gt;）</h4>
+      <table>
+        <tr><th>阶段</th><th>操作</th></tr>
+        <tr><td>切分</td><td><code>erdesc.split("[\\n;]+")</code></td></tr>
+        <tr><td>匹配</td><td>正则取 group(1)=表名、group(3)=键串（跳过 group(2)=含括号整体）</td></tr>
+        <tr><td>投影</td><td><code>rb("name,keys").get(nd(1,3).fmap(matcher::group))</code> —— 字段名模板 + 索引数组 + 取值函数三元组合</td></tr>
+        <tr><td>富化</td><td><code>e.add("data", dfmof.apply(name))</code> 挂样本 DFrame</td></tr>
+        <tr><td>归集</td><td><code>collect(recclc(Tuple2.of(name, e)))</code> → IRecord</td></tr>
+      </table>
+    </section>
+
+    <section id="syntax-proto">
+      <h2><span class="n">5</span>前端语法：protofks</h2>
+      <p>protofks（protocol foreign keys）只描述外键拓扑，字段靠约定推导。它是 defkeys 的<strong>上层速写语法</strong>（编译到 defkeys，而非并列替代）。</p>
+      <h4>完整形态（推荐）</h4>
+      <pre><code>user_role-&gt;[user+,role+];role_permission-&gt;[role+,permission+];$entity(id,name)</code></pre>
+      <table>
+        <tr><th>构件</th><th>语义</th></tr>
+        <tr><td><code>child-&gt;parent</code></td><td>方向：子表持有父表外键（<code>child:fk → parent:pk</code>）</td></tr>
+        <tr><td><code>[a,b]</code></td><td>关系表引用的父实体列表</td></tr>
+        <tr><td><code>ent+</code></td><td>对该实体的引用为强约束（NOT NULL）</td></tr>
+        <tr><td><code>ent</code>（无 +）</td><td>弱引用（可空，如「默认权限」）</td></tr>
+        <tr><td><code>${entity}_id</code></td><td>外键列名约定（不写，自动推）</td></tr>
+        <tr><td><code>$entity(id,name)</code></td><td>通配符：给所有表补公共私有字段</td></tr>
+        <tr><td><code>user(account,pw)</code></td><td>可局部回落 defkeys，声明非拓扑私有字段</td></tr>
+      </table>
+      <h4>精简度光谱（同一模型四种写法）</h4>
+      <table>
+        <tr><th>级别</th><th>写法</th><th>适用</th></tr>
+        <tr><td>1 完整</td><td><code>user_role-&gt;[user+,role+];role_permission-&gt;[role+,permission+];$entity(id,name)</code></td><td>表少、要形象</td></tr>
+        <tr><td>2 省括号</td><td><code>user_role-&gt;[user+,role];...</code></td><td>—</td></tr>
+        <tr><td>3 省父子表</td><td><code>user+,role;role+,permission+;$entity(id,name)</code></td><td>数据量特别多</td></tr>
+        <tr><td>4 链式传播</td><td><code>user+,role_+,permission;$entity(id,name)</code></td><td>约束有规律</td></tr>
+      </table>
+      <div class="note">作者态度：<strong>「太精简就不形象」</strong>，务实建议<strong>混合使用</strong> —— 表少用 <code>child-&gt;parent</code>（可读），表海量用 <code>user+,role</code>（省手）。</div>
+    </section>
+
+    <section id="propagate">
+      <h2><span class="n">6</span>约束传播（+ 与 _）</h2>
+      <p>第 4 级语法把 <code>+</code> 从「单引用开关」升级为<strong>可沿链条传递的状态位</strong>，<code>_</code> 作为阻断闸门。这是 ERDL 最像「语言设计」的部分。</p>
+      <table>
+        <tr><th>写法</th><th>role 对 user</th><th>role 对 permission</th><th>机制</th></tr>
+        <tr><td><code>user+,role_+,permission</code></td><td>强</td><td>弱</td><td><code>_</code> 闸门切断传递</td></tr>
+        <tr><td><code>user+,role+,permission</code></td><td>强</td><td>强</td><td><code>+</code> 向后一位置传递</td></tr>
+        <tr><td><code>user+,role+_,permission</code></td><td>强</td><td>弱</td><td><code>+_</code> 显式禁传（禁止重用强关联）</td></tr>
+      </table>
+      <h4>传播状态机</h4>
+      <pre><code><span class="cm">// 扫描实体序列，维护一个布尔「传播位」</span>
+propagate = <span class="kw">false</span>
+<span class="kw">for</span> token <span class="kw">in</span> sequence:
+  <span class="kw">if</span> token 带 <span class="str">'+'</span> 且不带 <span class="str">'_'</span>:  propagate = <span class="kw">true</span>   <span class="cm">// 置位，向后传</span>
+  <span class="kw">if</span> token 带 <span class="str">'_'</span>:            propagate = <span class="kw">false</span>  <span class="cm">// 闸门，清位</span>
+  该实体与下一实体的关联可空性 = (propagate ? NOT NULL : NULL)
+  <span class="cm">// token 自身若带 '+' 则本次关联强；'+_' 则本次强但不传</span></code></pre>
+      <div class="note"><strong>类比 R 循环索引：</strong> R 中短向量会循环补齐去匹配长向量（<code>c(1,2,3)*c(2)</code> → <code>c(2,2,2)</code>）。这里 <code>+</code> 这个状态值同样<strong>沿位置序列自动向后复用/传播</strong>，直到被 <code>_</code> 显式打断 —— 把「向量化传播」思维搬进声明式语法。</div>
+      <h4>真实语义</h4>
+      <p><code>role_+</code>（对 user 强、对 permission 弱）意味着：<code>t_user_role.role_id</code> NOT NULL（用户角色记录必须有角色），而 <code>t_role_permission.role_id</code> 可为 NULL（授权记录可不绑具体角色 = 默认权限）。同一实体在不同关系表里可空性不同 —— 这正是「默认权限」业务语义的语法化。</p>
+      <div class="warn"><strong>可读性悬崖：</strong> <code>+</code> / <code>+_</code> / <code>_+</code> 排列组合需脑内跑一遍传播才能还原真实约束，容易看错。这是把紧凑度换成了形象度 —— 故作者建议按规模混合切换。</div>
+    </section>
+
+    <section id="query">
+      <h2><span class="n">7</span>检索语法（queryplan）</h2>
+      <p>检索 DSL 表达「从某实体某列出发，沿外键图遍历到目标实体」。它是检索面的前端。</p>
+      <pre><code>user(id)-&gt;permission      <span class="cm">// 由 user.id=1 查其所有 permission</span>
+user(id)-&gt;permission?     <span class="cm">// 尾部 ? → multi → SELECT DISTINCT</span>
+user-&gt;role                <span class="cm">// 起点列省略 → 默认 id</span></code></pre>
+      <table>
+        <tr><th>构件</th><th>语义</th><th>映射到</th></tr>
+        <tr><td><code>start(col)</code></td><td>起点实体 + 过滤列</td><td><code>Query.startEntity/startColumn</code></td></tr>
+        <tr><td><code>-&gt;</code></td><td>遍历方向（语义上；图本身无向）</td><td>BFS 起终点</td></tr>
+        <tr><td><code>end</code></td><td>目标实体</td><td><code>Query.endEntity</code></td></tr>
+        <tr><td><code>?</code></td><td>去重</td><td><code>Query.multi</code> → <code>DISTINCT</code></td></tr>
+      </table>
+      <p>柯里化形态：<code>queryplan = dsl → erdinfo → id → DFrame</code>。配置一次，反复套用。</p>
+    </section>
+
+    <section id="graph">
+      <h2><span class="n">8</span>图模型与 BFS</h2>
+      <p>ERDL 把 schema 当作<strong>图</strong>：外键是边，跨表查询是「图上两点求最短路」。这是整份设计最值钱的一步抽象。</p>
+      <h4>三层图结构</h4>
+      <table>
+        <tr><th>层</th><th>类型</th><th>语义</th><th>方向</th></tr>
+        <tr><td>物理事实</td><td><code>FkEdge(child,fk,parent,pk)</code></td><td>谁引用谁</td><td>无向</td></tr>
+        <tr><td>遍历语义</td><td><code>EdgeNode(to,edge)</code></td><td>我以什么身份进入这条边</td><td>有向</td></tr>
+        <tr><td>邻接表</td><td><code>graph: Map&lt;table,List&lt;EdgeNode&gt;&gt;</code></td><td>从某表出发能走的步</td><td>—</td></tr>
+      </table>
+      <p>一条无向 <code>FkEdge</code> 被拆成两条有向 <code>EdgeNode</code>：<code>to=parent</code> 挂 <code>graph[child]</code>（子→父），<code>to=child</code> 挂 <code>graph[parent]</code>（父→子）。<code>EdgeNode.to</code> 不是「下一节点是谁」，而是「进入方式」—— 这个方向信息在 FkEdge 里本不存在，由 EdgeNode 补上。</p>
+      <h4>findPath：教科书无向无权 BFS</h4>
+      <pre><code>graph = 邻接表; queue = [start]; visited={start}; parentEdge={}
+<span class="kw">while</span> queue 非空:
+  cur = queue.poll()
+  <span class="kw">if</span> cur == target:  <span class="cm">// 回溯建路径</span>
+    path=[]; node=target
+    <span class="kw">while</span> node != start: edge=parentEdge[node]; path.add(edge); node=edge.other(node)
+    reverse(path); <span class="kw">return</span> path
+  <span class="kw">for</span> node <span class="kw">in</span> graph[cur]:
+    <span class="kw">if</span> visited.add(node.to): parentEdge[node.to]=node.edge; queue.add(node.to)
+<span class="kw">return</span> null  <span class="cm">// 找不到路径 → 抛 IllegalStateException</span></code></pre>
+      <div class="note"><strong>语义隔离：</strong> <code>findPath</code> 输入 <code>(start,target,List&lt;Edge&gt;)</code>、输出 <code>List&lt;Edge&gt;</code>，内部只有 graph/queue/visited/parentEdge 四件标准部件 —— 与「外键/ER/SQL」完全无关，换任何无向无权图都成立。这是主动把通用算法与领域语义切开。</div>
+    </section>
+
+    <section id="backend-sql">
+      <h2><span class="n">9</span>后端：SQL 生成（已跑通）</h2>
+      <p>沿着 BFS 路径，按每步的进入方向还原 JOIN。</p>
+      <pre><code>SELECT DISTINCT `permission`.* FROM `t_user` `user`
+JOIN `t_user_role` `user_role_k9m` ON `user_role_k9m`.`user_id` = `user`.`id`
+JOIN `t_role` `role_n2p` ON `user_role_k9m`.`role_id` = `role_n2p`.`id`
+JOIN `t_role_permission` `rp_3xq` ON `role_n2p`.`id` = `rp_3xq`.`role_id`
+WHERE `user`.`id` = 1</code></pre>
+      <h4>别名策略（实现约定）</h4>
+      <ul>
+        <li><strong>起点表不用别名</strong>：FROM 子句中直接用表名限定（<code>FROM t_user ... WHERE t_user.id=1</code>），起点不属于任何「连接步骤」。</li>
+        <li><strong>JOIN 步别名局部唯一</strong>：每步 <code>childAlias/parentAlias</code> 用 <code>"%s_%s".formatted(alias(table), hashstr(ai.getAndIncrement()))</code>，作用域仅限本 JOIN 步，无需全局唯一。</li>
+        <li><strong>终点别名</strong>：SELECT 列表 <code>endAlias.*</code> 需要，取当前位置表名对应别名。</li>
+      </ul>
+      <h4>方向还原</h4>
+      <pre><code><span class="kw">if</span> edge.isChildToParent(currentTable):  <span class="cm">// 子→父</span>
+   JOIN parent ON childAlias.fk = parentAlias.pk;  currentTable = parent
+<span class="kw">else</span>:                                   <span class="cm">// 父→子</span>
+   JOIN child  ON parentAlias.pk = childAlias.fk;  currentTable = child</code></pre>
+      <div class="warn"><strong>安全/健壮性注意：</strong> ① <code>WHERE id = &lt;id&gt;</code> 的 id 直接拼接未参数化，是注入面（应参数化或至少 <code>quote</code>）；② 标识符经 <code>quote()</code> 反引号包裹并转义 <code>`</code>→<code>``</code>；③ 自关联/环路下同名表多次出现，须靠别名序号避免重名。</div>
+    </section>
+
+    <section id="backend-ddl">
+      <h2><span class="n">10</span>后端：DDL 生成（规格已定，未实现）</h2>
+      <p>作者判断：DDL 生成「其实并不复杂」，唯一真难点是数据类型（见 §11）。其余信息 IR 已备齐。</p>
+      <h4>defkeys2ddl 映射规则</h4>
+      <table>
+        <tr><th>来源</th><th>DDL 产出</th></tr>
+        <tr><td>表名 <code>t_x</code></td><td><code>CREATE TABLE `t_x` (...)</code></td></tr>
+        <tr><td>隐含 <code>id</code></td><td><code>`id` INT PRIMARY KEY</code>（或 BIGINT AUTO_INCREMENT）</td></tr>
+        <tr><td>普通 key</td><td><code>`key` &lt;类型&gt;</code>（默认 varchar(256)，见 §11）</td></tr>
+        <tr><td><code>xxx_id</code> 外键列</td><td><code>`xxx_id` INT [NOT NULL] REFERENCES `t_xxx`(`id`)</code></td></tr>
+        <tr><td><code>+</code> 强约束</td><td>对应外键列 <code>NOT NULL</code></td></tr>
+      </table>
+      <pre><code><span class="cm">// 伪代码</span>
+String <span class="fn">defkeys2ddl</span>(IRecord erdinfo):
+  sb = <span class="kw">new</span> StringBuilder
+  <span class="kw">for</span> (table, meta) <span class="kw">in</span> erdinfo.kvs():
+    sb.append(<span class="str">"CREATE TABLE `"</span>).append(table).append(<span class="str">"` ("</span>)
+    cols = []
+    <span class="kw">for</span> k <span class="kw">in</span> meta.keys:
+      <span class="kw">if</span> k == <span class="str">"id"</span>: cols.add(<span class="str">"`id` INT PRIMARY KEY"</span>)
+      <span class="kw">else if</span> k.endsWith(<span class="str">"_id"</span>):
+        ref = tableName(k[:-3]); nn = isNotNull(table,k) ? <span class="str">" NOT NULL"</span> : <span class="str">""</span>
+        cols.add(<span class="str">"`%s` INT%s REFERENCES `%s`(id)"</span>.formatted(k, nn, ref))
+      <span class="kw">else</span>: cols.add(<span class="str">"`%s` %s"</span>.formatted(k, typeOf(table,k)))  <span class="cm">// 默认 varchar(256)</span>
+    sb.append(join(cols, <span class="str">", "</span>)).append(<span class="str">");"</span>)
+  <span class="kw">return</span> sb.toString()</code></pre>
+    </section>
+
+    <section id="types">
+      <h2><span class="n">11</span>类型系统</h2>
+      <p>DDL 唯一真难点。作者给了三条路并明确选型：</p>
+      <table>
+        <tr><th>方案</th><th>写法</th><th>取舍</th></tr>
+        <tr><td>A · VB 类型后缀</td><td><code>product(id%,code&,name$,amount@,weight!,size#)</code></td><td>极短但符号锁死类型集、表达不了精度 → 弃</td></tr>
+        <tr><td>B · 显式 <code>^{type}</code></td><td><code>product(description^{varchar(256)})</code></td><td>完整但膨胀，失精简初衷 → 仅作逃生口</td></tr>
+        <tr><td>C · 默认类型 ✅</td><td><code>product(description)</code> ≡ <code>description^{varchar(256)}</code></td><td>约定优于配置，<strong>作者推荐</strong></td></tr>
+      </table>
+      <p><strong>最终规则：</strong>不写类型默认 <code>varchar(256)</code>；需要时回落 <code>key^{type}</code> 显式覆盖。这与外键靠 <code>_id</code> 约定是同一套哲学的第二次兑现。</p>
+      <details>
+        <summary>VB DefType 类型约定对照（作者灵感来源）</summary>
+        <table>
+          <tr><th>后缀</th><th>VB 类型</th><th>对应 SQL</th></tr>
+          <tr><td><code>%</code></td><td>Integer</td><td>INT</td></tr>
+          <tr><td><code>&amp;</code></td><td>Long</td><td>BIGINT</td></tr>
+          <tr><td><code>$</code></td><td>String</td><td>VARCHAR</td></tr>
+          <tr><td><code>@</code></td><td>Currency</td><td>DECIMAL(19,4)</td></tr>
+          <tr><td><code>!</code></td><td>Single</td><td>FLOAT</td></tr>
+          <tr><td><code>#</code></td><td>Double</td><td>DOUBLE</td></tr>
+        </table>
+        <p class="muted">因符号数量有限、无法表达精度，未采纳为默认，仅留作思路参考。</p>
+      </details>
+    </section>
+
+    <section id="normalize">
+      <h2><span class="n">12</span>归一化器 protofks2defkeys（枢纽，待实现）</h2>
+      <p>这是语言的枢纽：把 protofks（骨架速写）展开成 defkeys（完整字段），之后即可复用现有 defkeys 解析器与全部后端。</p>
+      <h4>展开三步</h4>
+      <pre><code><span class="fn">protofks2defkeys</span>(protofks):
+  tables = {}
+  <span class="cm">// ① $entity 通配：给每张表铺公共字段</span>
+  <span class="kw">for</span> t <span class="kw">in</span> allEntities(protofks): tables[t].keys += commonKeys
+  <span class="cm">// ② 关系：child-&gt;[a+,b] → 关系表 + 外键列 + NOT NULL</span>
+  <span class="kw">for</span> (child, parents) <span class="kw">in</span> relations(protofks):
+    tables[child].keys += <span class="str">"id"</span>
+    <span class="kw">for</span> p <span class="kw">in</span> parents:
+      nn = p.strong ? <span class="str">" NOT NULL"</span> : <span class="str">""</span>   <span class="cm">// + 决定可空性（含传播/闸门，见§6）</span>
+      tables[child].keys += <span class="str">"%s_id%s"</span>.formatted(p.name, nn)
+  <span class="cm">// ③ 私有字段：user(account,pw) 局部 defkeys</span>
+  <span class="kw">for</span> (t, ks) <span class="kw">in</span> privateKeys(protofks): tables[t].keys += ks
+  <span class="kw">return</span> toDefkeysIRecord(tables)</code></pre>
+      <p>难点集中在第 ②步的 <code>+</code> 传播 / <code>_</code> 闸门状态机（§6）。一旦实现，defkeys/protofks/库自省三前端即统一到同一 IR。</p>
+    </section>
+
+    <section id="impl">
+      <h2><span class="n">13</span>参考实现指南</h2>
+      <p>参考实现位于 <code>HrTest.java / ErDslHelper</code>（单线程纯函数工具集合，private 构造 + 全 static）。复刻/重写建议：</p>
+      <table>
+        <tr><th>组件</th><th>职责</th><th>实现要点</th></tr>
+        <tr><td><code>parseQuery</code></td><td>String→Query</td><td>正则 <code>QUERY_PATTERN</code>；<code>?</code>→multi</td></tr>
+        <tr><td><code>collectColumns</code></td><td>IRecord→Map&lt;表,Set&lt;列&gt;&gt;</td><td>读 <code>keys</code>，按逗号切分</td></tr>
+        <tr><td><code>inferEdges</code></td><td>Map→List&lt;FkEdge&gt;</td><td><code>_id</code> 后缀 → 查父表存在则建边</td></tr>
+        <tr><td><code>findPath</code></td><td>BFS 最短路</td><td>无向图，邻接表 + 四部件</td></tr>
+        <tr><td><code>buildSql</code></td><td>路径→SQL</td><td>JOIN 方向还原 + 局部别名</td></tr>
+        <tr><td><code>tableName/alias/quote</code></td><td>命名归一/转义</td><td><code>t_</code> 补/去、反引号转义</td></tr>
+      </table>
+      <h4>新建组件（未实现部分）</h4>
+      <ul>
+        <li><code>protofks2defkeys</code>：§12 三步展开 + §6 传播状态机</li>
+        <li><code>defkeys2ddl</code>：§10 映射 + §11 类型解析</li>
+        <li><code>introspect(null)</code>：读 <code>information_schema</code> 自省出 defkeys erdinfo（需全表读权限）</li>
+        <li>查询参数化：把 <code>id</code> 拼接待替换为占位符</li>
+      </ul>
+      <div class="note"><strong>并发提示：</strong> <code>buildSql</code> 是单线程纯函数，别名计数用普通 <code>int</code>/闭包即可；<code>AtomicInteger</code> 无妨但会误导读者以为有并发。</div>
+    </section>
+
+    <section id="limits">
+      <h2><span class="n">14</span>已知边界与风险</h2>
+      <table>
+        <tr><th>位置</th><th>问题</th><th>影响</th></tr>
+        <tr><td><code>inferEdges</code></td><td>仅靠 <code>_id</code> 后缀约定</td><td>非标命名外键漏识别；同名约定误指向</td></tr>
+        <tr><td><code>findPath</code></td><td>无向图 BFS，1:N 当无向</td><td>可能反向 JOIN 拉多行，靠 DISTINCT 兜，大数据量有性能隐患</td></tr>
+        <tr><td><code>buildSql</code></td><td><code>id</code> 硬编码拼接</td><td>注入面；应参数化</td></tr>
+        <tr><td>图构建</td><td>每次 findPath 重建邻接表</td><td>同 erdinfo 反复查重复建图，无缓存</td></tr>
+        <tr><td>别名</td><td>同名表多次入路径</td><td>需局部序号避免重名（已按 §9 处理）</td></tr>
+        <tr><td>分层</td><td>核心逻辑写在测试类</td><td>生产/测试耦合，属探索性原型形态</td></tr>
+        <tr><td>解析</td><td>正则解析、无错误处理</td><td>无位置信息、失败信息弱</td></tr>
+      </table>
+      <p class="muted">以上多为「探索性原型」的正常取舍；骨架正确，离生产化差：命名容错、参数化查询、图缓存、自关联处理、错误诊断。</p>
+    </section>
+
+    <section id="roadmap">
+      <h2><span class="n">15</span>实现路线图</h2>
+      <table>
+        <tr><th>阶段</th><th>目标</th><th>产出</th></tr>
+        <tr><td>P0 ✅</td><td>跑通检索闭环</td><td>defkeys 前端 + queryplan 后端（现有）</td></tr>
+        <tr><td>P1</td><td>补齐归一化</td><td><code>protofks2defkeys</code>（含 <code>+</code>/<code>_</code> 状态机）</td></tr>
+        <tr><td>P2</td><td>补齐建模后端</td><td><code>defkeys2ddl</code>（含默认类型 + <code>^{type}</code>）</td></tr>
+        <tr><td>P3</td><td>库自省前端</td><td><code>introspect(null)</code> 从 information_schema 反推</td></tr>
+        <tr><td>P4</td><td>生产化加固</td><td>参数化、图缓存、命名容错、错误诊断、逻辑抽出测试类</td></tr>
+        <tr><td>P5</td><td>更多后端</td><td>ORM 映射 / 文档 / 迁移脚本</td></tr>
+      </table>
+      <p class="bigquote">ERDL = 一门「建模与检索同源」的微型语言：三前端（defkeys / protofks / 库自省）→ 一 IR（erdinfo）→ 多后端（queryplan ✅ / DDL ⬜ / …）。</p>
+    </section>
+
+    <section id="appendix">
+      <h2><span class="n">附</span>附录 · 完整 EBNF（规格汇总）</h2>
+      <pre><code><span class="cm">(* ===== ERDL 0.1 draft ===== *)</span>
+
+<span class="cm">(* ---- 前端：defkeys ---- *)</span>
+erdesc      = entry { (<span class="str">";"</span> | newline) entry } .
+entry       = tableName [ <span class="str">"("</span> keyList <span class="str">")"</span> ] .
+keyList     = key { <span class="str">","</span> key } .
+key         = ident [ <span class="str">"^{"</span> type <span class="str">"}"</span> ] .      <span class="cm">(* 类型可选，默认 varchar(256) *)</span>
+tableName   = ident .                    <span class="cm">(* 逻辑名 user ↔ 物理 t_user *)</span>
+
+<span class="cm">(* ---- 前端：protofks ---- *)</span>
+proto       = stmt { <span class="str">";"</span> stmt } .
+stmt        = relation | entityKeys | wildcard .
+relation    = child [<span class="str">"-&gt;"</span> parent] <span class="str">"["</span> refList <span class="str">"]"</span>   <span class="cm">(* 或极简: refList *)</span>
+refList     = ref { <span class="str">","</span> ref } .
+ref         = ident [ <span class="str">"+"</span> ] [ <span class="str">"_"</span> ] .        <span class="cm">(* + 强/传播, _ 闸门 *)</span>
+entityKeys  = ident <span class="str">"("</span> keyList <span class="str">")"</span> .
+wildcard    = <span class="str">"$entity"</span> <span class="str">"("</span> keyList <span class="str">")"</span> .
+
+<span class="cm">(* ---- 检索：queryplan ---- *)</span>
+query       = start [ <span class="str">"("</span> column <span class="str">")"</span> ] <span class="str">"-&gt;"</span> end [ <span class="str">"?"</span> ] .
+start, end  = ident .
+column      = ident .
+
+<span class="cm">(* ---- 约定（语义层，非语法） ---- *)</span>
+<span class="cm">(*  FK 列 = ${entity}_id → t_${entity}.id                        *)</span>
+<span class="cm">(*  PK    = 每表隐含 id                                          *)</span>
+<span class="cm">(*  类型缺省 = varchar(256)                                      *)</span>
+<span class="cm">(*  + 沿位置向后传播；_ 阻断传播                                  *)</span></code></pre>
+      <div class="legend">图例：<span class="tag ok">✅ 已实现</span> 参考实现可跑 · <span class="tag no">⬜ 未实现</span> 仅规格 · <span class="tag plan">部分</span> 部分可跑</div>
+    </section>
+
+    <footer>
+      <p><strong>ERDL 白皮书 0.1 (draft)</strong> · 依据参考实现 <code>HrTest.java / ErDslHelper</code> 及其设计注释整理。</p>
+      <p class="muted">本文是「规格 + 实现说明」，用于团队自行实现与阅读。规格中标注 ⬜ 的部分为作者已在注释中定义、但参考实现尚未兑现的设计意图；实现时以本文 EBNF 与映射规则为准。</p>
+    </footer>
+  </main>
+</div>
+</body>
+</html>
