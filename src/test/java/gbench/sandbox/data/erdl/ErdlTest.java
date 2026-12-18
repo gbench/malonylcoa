@@ -5,8 +5,7 @@ import static gbench.util.io.Output.println;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import static gbench.util.data.DataApp.*;
-import static gbench.util.array.INdarray.*;
+
 import static gbench.util.data.DataApp.IRecord.REC;
 import static gbench.util.data.MyDataApp.ctsql;
 import static gbench.util.data.MyDataApp.insql;
@@ -16,7 +15,6 @@ import gbench.util.data.erdl.ERDLEngine;
 import static gbench.util.data.DataApp.IRecord;
 
 import java.time.LocalDateTime;
-import java.util.function.*;
 
 /**
  * <pre>
