@@ -84,13 +84,14 @@ public class ErdlTest {
 	public void quz() {
 		final var dataApp = new MyDataApp(h2_rec);
 		final var eng = new ERDLEngine();
-		final var erdesc = "user+,role+,permission+;$entity(id,name);#entity(description:text)";
+		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
+		final var erdesc = "user+,role+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account;password)";
 		final var rbac_erd = eng.compile(erdesc);
 		final var user_rb = IRecord.rb("id,name");
 		final var user_role_rb = IRecord.rb("id,name,user_id,role_id");
 		final var role_rb = IRecord.rb("id,name");
 		final var role_perm_rb = IRecord.rb("id,name,role_id,permission_id");
-		final var perm_rb = IRecord.rb("id,name");
+		final var perm_rb = IRecord.rb("id,name,description");
 
 		//
 		println("erdesc", erdesc);
@@ -99,10 +100,14 @@ public class ErdlTest {
 		dataApp.sqlexecute(rbac_erd.ddl()); // 定义语句
 		dataApp.sqlexecute(insql("t_user", user_rb.get(1, "zhangsan")));
 		dataApp.sqlexecute(insql("t_role", role_rb.get(1, "销售")));
+		dataApp.sqlexecute(insql("t_role", role_rb.get(2, "会计")));
 		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(1, "张三/销售", 1, 1)));
+		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(2, "张三/会计", 1, 1)));
 
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(1, "开单")));
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(2, "出差")));
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(1, "开单", "开单")));
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(2, "出差", "出差")));
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(3, "记账", "记账")));
+		dataApp.sqlexecute(insql("t_permission", perm_rb.get(4, "报表", "报表")));
 
 		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(1, "销售/开单", 1, 1)));
 		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(2, "销售/出差", 1, 2)));
