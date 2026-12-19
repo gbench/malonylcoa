@@ -115,7 +115,7 @@ public class ErdlTest {
 		final var erdl = new ERDLEngine();
 
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
-		final var erdesc = "user+,role+_,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
+		final var erdesc = "user+,role_+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
 		final var rbac_erd = erdl.compile(erdesc); // Role-Based Access Control 的 ER模型
 
 		// ERD 定义
@@ -190,8 +190,7 @@ public class ErdlTest {
 				.forEach(e -> rbs.opt(ar.get()).map(Types.cast(MyDataApp.Builder.class)) // 提取表记录构建器
 						.map(rb -> rb.get(e.split("[,\\s\\t]+"))) // 生成表记录
 						.ifPresent(tbldatas.computeIfAbsent(ar.get(), k -> new ArrayList<>())::add)); // 把记录登记到表数据
-		tbldatas.forEach((tblname, recs) -> recs.stream().map(rec -> insql("t_%s".formatted(tblname), rec))
-				.peek(Output::println).forEach(dataApp::sqlexecute)); // 查看数据库插入语句
+		tbldatas.forEach((tblname, recs) -> dataApp.sqlexecute(println(insql("t_%s".formatted(tblname), recs)))); // 查看数据库插入语句
 
 		println("show tables", dataApp.sqldframe("show tables"));
 		println("---");

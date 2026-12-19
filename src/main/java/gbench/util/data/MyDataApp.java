@@ -340,6 +340,17 @@ public class MyDataApp extends DataApp {
 	/**
 	 * insert SQL 语句( 对单引号'进行转义)
 	 *
+	 * @param name 表名
+	 * @param rec  数据元素
+	 * @return insert SQL 语句 流
+	 */
+	public static String insql(final String name, final Iterable<IRecord> recs) {
+		return insert_sql(name, recs);
+	}
+
+	/**
+	 * insert SQL 语句( 对单引号'进行转义)
+	 *
 	 * @param <T>  键值列表元素类型
 	 * @param name 表名
 	 * @param kvs  表定义元数据: 列1名称,列1的类型,列2名称,列2的类型, ...
