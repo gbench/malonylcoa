@@ -110,7 +110,7 @@ public class ErdlTest {
 		final var userole_rb = IRecord.rb("id,name,user_id,role_id"); // 用户角色
 		final var role_rb = IRecord.rb("id,name"); // 角色
 		final var perm_rb = IRecord.rb("id,name,description,url,flag"); // 权限
-		final var roleperm_rb = IRecord.rb("name,role_id,permission_id"); // 角色权限
+		final var roleperm_rb = IRecord.rb("name,role_id,permission_id"); // 角色权限, 为了便于手工输入，此处省略了id
 		final var dbwriter = (BiConsumer<String, IRecord>) (tbl, rec) -> dataApp.sqlexecute(insql(tbl, rec));
 
 		// ERD 定义
