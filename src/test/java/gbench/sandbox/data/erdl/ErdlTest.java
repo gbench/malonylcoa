@@ -160,8 +160,7 @@ public class ErdlTest {
 		println("path:user->role", rbac_erd.path("user->role"));
 		println("---");
 		println("path:user->permission",
-				rbac_erd.pathS("user->permission").collect(INdarray.ndclc())
-						.map((i, e) -> i < 1 ? e.toString(true) : e.toString()) // 第一个节点转成parent->child模式
+				rbac_erd.pathS("user->permission").collect(INdarray.ndclc()).map((i, e) -> e.toString(i < 1)) // 第一个节点转成parent->child模式
 						.collect(Collectors.joining(",")));
 
 	}
