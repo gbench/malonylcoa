@@ -884,6 +884,27 @@ public final class ERDLEngine {
 			};
 		}
 
+		/**
+		 * 路径信息
+		 * 
+		 * @param dsl: "start,target" 或者 "start -> target"
+		 * @return
+		 */
+		public List<FkEdge> path(final String dsl) {
+			final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
+			return ps.length < 2 ? null : this.engine.findPath(ps[0], ps[1], this.edges());
+		}
+
+		/**
+		 * 
+		 * @param start
+		 * @param target
+		 * @return
+		 */
+		public List<FkEdge> path(final String start, final String target) {
+			return this.engine.findPath(start, target, this.edges());
+		}
+
 		public String ddl() {
 			return engine.defkeys2ddl(ir);
 		}
