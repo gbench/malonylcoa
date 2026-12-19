@@ -432,6 +432,19 @@ public class MyDataApp extends DataApp {
 	}
 
 	/**
+	 * update SQL 语句 ( 对单引号'进行转义)
+	 *
+	 * @param name        表名
+	 * @param rec         数据元素
+	 * @param whereClause where 条件, 键名之间 使用 and 进行连接, (key1=value1 and key2=value2
+	 *                    and ...), 键名序列:key1,value1,key2,value2,...
+	 * @return insert SQL 语句 流
+	 */
+	public static String upsql(final String name, final IRecord rec, Object... kvps) {
+		return upsql(name, rec, IRecord.REC(kvps));
+	}
+
+	/**
 	 * update SQL 语句
 	 *
 	 * @param name         表名

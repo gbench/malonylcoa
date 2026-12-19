@@ -3,7 +3,6 @@ package gbench.sandbox.data.erdl;
 import static gbench.util.io.Output.println;
 
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -11,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import static gbench.util.data.DataApp.IRecord.REC;
 import static gbench.util.data.MyDataApp.ctsql;
 import static gbench.util.data.MyDataApp.insql;
+import static gbench.util.data.MyDataApp.upsql;
 
 import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
@@ -68,17 +68,30 @@ import java.time.LocalDateTime;
  */
 public class ErdlTest {
 
+	/**
+	 * dataApp的数据库操作
+	 */
 	@Test
 	public void qux() {
 		final var zhangsan = REC("id", 1, "name", "zhangsan", "password", 1234556, "sex", "男", "birth",
 				LocalDateTime.now().minusYears(10));
 		final var ctsql = ctsql("t_user", zhangsan);
 		final var insql = insql("t_user", zhangsan);
-		println(ctsql);
-		println(insql);
+		final var upsql0 = upsql("t_user", zhangsan.set("password", 654321), "id", 1); // 全量更新
+		final var upsql = upsql("t_user", zhangsan.filter("password").set("password", 654321), "id", 1);
+		println("ctsql", ctsql);
+		println("insql", insql);
+		println("upsql0", upsql0);
+		println("upsql", upsql);
 		final var dataApp = new MyDataApp(h2_rec);
 		dataApp.sqlexecute(ctsql);
 		dataApp.sqlexecute(insql);
+		println(dataApp.sqldframe("select * from t_user"));
+		dataApp.sqlexecute(upsql);
+		println(dataApp.sqldframe("select * from t_user"));
+		dataApp.sqlexecute("delete from t_user"); // 删除数据
+		println(dataApp.sqldframe("select * from t_user"));
+		dataApp.sqlexecute(insql); // 再次插入数据
 		println(dataApp.sqldframe("select * from t_user"));
 
 	}
@@ -86,11 +99,11 @@ public class ErdlTest {
 	@Test
 	public void quz() {
 		final var dataApp = new MyDataApp(h2_rec);
-		final var eng = new ERDLEngine();
+		final var erdl = new ERDLEngine();
 
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
 		final var erdesc = "user+,role+_,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
-		final var rbac_erd = eng.compile(erdesc);
+		final var rbac_erd = erdl.compile(erdesc); // Role-Based Access Control 的 ER模型
 		final var user_rb = IRecord.rb("id,name,account,password"); // 用户
 		final var userole_rb = IRecord.rb("id,name,user_id,role_id"); // 用户角色
 		final var role_rb = IRecord.rb("id,name"); // 角色
@@ -147,11 +160,11 @@ public class ErdlTest {
 
 	@Test
 	public void foo() {
-		final var eng = new ERDLEngine();
-		final var erd = eng.compile("user+,role+,permission+;$entity(id,name)");
+		final var erdl = new ERDLEngine();
+		final var erd = erdl.compile("user+,role+,permission+;$entity(id,name)");
 		final var sql_id = erd.query("user(id)->permission", 1);
 		final var sql_name = erd.query("user(name)->permission", "zhangsan");
-		eng.findPath("user", "permission", erd.edges());
+		erdl.findPath("user", "permission", erd.edges());
 		println("sql_id", sql_id);
 		println("sql_name", sql_name);
 
@@ -160,7 +173,7 @@ public class ErdlTest {
 
 	@Test
 	public void bar() {
-		final var eng = new ERDLEngine();
+		final var erdl = new ERDLEngine();
 		Stream.of("user->role"//
 				, "user->[role]"//
 				, "user->[role];role->[permission];$entity(name,description)"//
@@ -185,7 +198,7 @@ public class ErdlTest {
 		).map(String::strip).forEach(erdesc -> {
 			println("--------------------------------------------------");
 			println("erdesc", erdesc);
-			final var erd = eng.compile(erdesc);
+			final var erd = erdl.compile(erdesc);
 			println("ddl", erd.ddl());
 		});
 	}
