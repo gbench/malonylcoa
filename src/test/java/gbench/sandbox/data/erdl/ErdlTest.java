@@ -178,8 +178,8 @@ public class ErdlTest {
 			final var matcher = Pattern.compile("#([-_a-zA-Z]+)").matcher(line); // 键名模式
 			final Supplier<String> reader = () -> matcher.find() ? matcher.group(1) : null; // 读取数据
 			final var keys = Stream.iterate(reader.get(), Objects::nonNull, e -> reader.get()).toArray();
-			Optional.ofNullable(keys).map(e -> e.length > 0 ? e : null) // 仅当键值非空是及逆行构建器转换
-					.map(IRecord::rb).ifPresent(e -> rbs.add(ar.get(), e)); // 强制覆盖使用最新
+			Optional.ofNullable(keys).map(ks -> ks.length > 0 ? ks : null) // 仅当键值非空是及逆行构建器转换
+					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新
 			return line.matches("(^\\s*$)|^(\\s*#+.*$)");
 		}; // pred_comment
 		Stream.of(datalines).filter(pred_comment.negate()).map(e -> e.strip()) // 过滤空行并去除首尾空白
