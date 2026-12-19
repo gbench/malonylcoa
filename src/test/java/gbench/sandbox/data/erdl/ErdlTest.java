@@ -2,6 +2,7 @@ package gbench.sandbox.data.erdl;
 
 import static gbench.util.io.Output.println;
 
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -85,7 +86,7 @@ public class ErdlTest {
 		println("insql", insql);
 		println("upsql0", upsql0);
 		println("upsql", upsql);
-		final var dataApp = new MyDataApp(h2_rec);
+		final var dataApp = new MyDataApp(h2_rec("erdl_qux"));
 		dataApp.sqlexecute(ctsql);
 		dataApp.sqlexecute(insql);
 		println(dataApp.sqldframe("select * from t_user"));
@@ -100,7 +101,7 @@ public class ErdlTest {
 
 	@Test
 	public void quz() {
-		final var dataApp = new MyDataApp(h2_rec);
+		final var dataApp = new MyDataApp(h2_rec("erdl_quz"));
 		final var erdl = new ERDLEngine();
 
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
@@ -210,8 +211,12 @@ public class ErdlTest {
 		});
 	}
 
-	final IRecord h2_rec = IRecord.REC("url",
-			String.format("jdbc:h2:mem:%s2;MODE=MYSQL;DB_CLOSE_DELAY=-1;database_to_upper=false;", "malonylcoa"),
-			"driver", "org.h2.Driver", "user", "root", "password", "123456");
+	public static IRecord h2_rec(final String dbname) {
+		final IRecord h2_rec = IRecord.REC("url",
+				String.format("jdbc:h2:mem:%s2;MODE=MYSQL;DB_CLOSE_DELAY=-1;database_to_upper=false;",
+						Optional.ofNullable(dbname).orElse("malonylcoa_erdl")),
+				"driver", "org.h2.Driver", "user", "root", "password", "123456");
+		return h2_rec;
+	}
 
 }
