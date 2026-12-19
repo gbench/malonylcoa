@@ -170,20 +170,17 @@ public class ErdlTest {
 		final var ar = new AtomicReference<String>(); // 当前分组
 		final var rbs = IRecord.rb("user,user_role,role,permission,role_permission").get(user_rb, userole_rb, role_rb,
 				perm_rb, roleperm_rb); // 表记录构建器集合 tbl -> rb
-		final var pattern = Pattern.compile("\\s*([-_a-zA-z0-9]+):.*\\s*");
+		final var pattern = Pattern.compile("\\s*([-_a-zA-Z0-9]+):.*\\s*"); // 表名模式
 		Stream.of(datalines).filter(e -> !e.matches("(^\\s*$)|^(\\s*#+.*$)")).map(e -> e.strip()) // 过滤空行并去除首尾空白
 				.peek(e -> Optional.ofNullable(pattern.matcher(e)) // 表名检测
 						.map(m -> m.matches() ? m.group(1) : null).ifPresent(ar::set)) // 检测到表名
 				.filter(e -> !e.matches("%s\\s*:\\s*".formatted(ar.get()))) // 过滤表名行
-				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) //
-				.forEach(e -> rbs.opt(ar.get()) //
-						.map(Types.cast(MyDataApp.Builder.class)) //
-						.map(rb -> rb.get(e.split("[,\\s\\t]+")))
-						.ifPresent(tbldatas.computeIfAbsent(ar.get(), k -> new ArrayList<>())::add));
-		tbldatas.forEach((tblname, recs) -> {
-			recs.stream().map(rec -> insql("t_%s".formatted(tblname), rec)).peek(Output::println)
-					.forEach(dataApp::sqlexecute);
-		});
+				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) // 查看过程信息
+				.forEach(e -> rbs.opt(ar.get()).map(Types.cast(MyDataApp.Builder.class)) // 提取表记录构建器
+						.map(rb -> rb.get(e.split("[,\\s\\t]+"))) // 生成表记录
+						.ifPresent(tbldatas.computeIfAbsent(ar.get(), k -> new ArrayList<>())::add)); // 把记录登记到表数据
+		tbldatas.forEach((tblname, recs) -> recs.stream().map(rec -> insql("t_%s".formatted(tblname), rec))
+				.peek(Output::println).forEach(dataApp::sqlexecute)); // 查看数据库插入语句
 
 		println("show tables", dataApp.sqldframe("show tables"));
 		println("---");
