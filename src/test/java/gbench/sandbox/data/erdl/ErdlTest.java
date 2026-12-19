@@ -3,9 +3,16 @@ package gbench.sandbox.data.erdl;
 import static gbench.util.io.Output.println;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +25,9 @@ import gbench.util.array.INdarray;
 import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ERDLEngine;
+import gbench.util.io.Output;
+import gbench.util.type.Types;
+
 import static gbench.util.data.DataApp.IRecord;
 
 import java.time.LocalDateTime;
@@ -112,42 +122,71 @@ public class ErdlTest {
 		final var role_rb = IRecord.rb("id,name"); // 角色
 		final var perm_rb = IRecord.rb("id,name,description,url,flag"); // 权限
 		final var roleperm_rb = IRecord.rb("name,role_id,permission_id"); // 角色权限, 为了便于手工输入，此处省略了id
-		final var dbwriter = (BiConsumer<String, IRecord>) (tbl, rec) -> dataApp.sqlexecute(insql(tbl, rec));
 
 		// ERD 定义
-		println("erdesc", erdesc);
-		println("ddl", rbac_erd.ddl());
-
+		println("erdesc", erdesc); // ERD 模型描述
+		println("ddl", rbac_erd.ddl()); // 数据库定义：表模式
 		dataApp.sqlexecute(rbac_erd.ddl()); // 写入数据库模式
 
-		// 写入数据库信息
-		dbwriter.accept("t_user", user_rb.get(1, "管理员", "admin", "123456"));
-		dbwriter.accept("t_user", user_rb.get(2, "张三", "zhangsan", "123456"));
-		dbwriter.accept("t_user", user_rb.get(3, "李四", "lisi", "123456"));
+		// 数据配置
+		final var datalines = """
+				# 用户表
+				user:
+				1,	管理员,	admin,		123456
+				2,	张三,		zhangsan,	123456
+				3,	李四,		lisi,		123456
 
-		dbwriter.accept("t_role", role_rb.get(1, "管理员"));
-		dbwriter.accept("t_role", role_rb.get(2, "销售"));
-		dbwriter.accept("t_role", role_rb.get(3, "会计"));
+				# 角色表
+				role:
+				1,	管理员
+				2,	销售
+				3,	会计
 
-		dbwriter.accept("t_user_role", userole_rb.get(1, "管理员/管理员", 1, 1));
-		dbwriter.accept("t_user_role", userole_rb.get(2, "张三/销售", 2, 2));
-		dbwriter.accept("t_user_role", userole_rb.get(3, "李四/会计", 3, 3));
+				# 用户角色表
+				user_role:
+				1,	管理员/管理员,	1,	1
+				2,	张三/销售,		2,	2
+				3,	李四/会计,		3,	3
 
-		dbwriter.accept("t_permission", perm_rb.get(1, "开单", "开单", "/saleordereq", 1));
-		dbwriter.accept("t_permission", perm_rb.get(2, "出差", "出差", "/travalreq", 1));
-		dbwriter.accept("t_permission", perm_rb.get(3, "记账", "记账", "/acct", 1));
-		dbwriter.accept("t_permission", perm_rb.get(4, "报表", "报表", "/fstmt", 1));
+				# 权限表
+				permission:
+				1,	开单,		开单,		/saleordereq,	1
+				2,	出差,		出差,		/travalreq, 	1
+				3,	记账,		记账,		/acct,			1
+				4,	报表,		报表,		/fstmt,			1
 
-		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/开单", 1, 1));
-		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/出差", 1, 2));
-		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/记账", 1, 3));
-		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/报表", 1, 4));
+				# 角色权限
+				role_permission:
+				管理员/开单,	1,	1
+				管理员/出差,	1,	2
+				管理员/记账,	1,	3
+				管理员/报表,	1,	4
 
-		dbwriter.accept("t_role_permission", roleperm_rb.get("销售/开单", 2, 1));
-		dbwriter.accept("t_role_permission", roleperm_rb.get("销售/出差", 2, 2));
+				销售/开单,	2,	1
+				销售/出差,	2,	2
 
-		dbwriter.accept("t_role_permission", roleperm_rb.get("会计/记账", 3, 3));
-		dbwriter.accept("t_role_permission", roleperm_rb.get("会计/报表", 3, 4));
+				会计/记账,	3,	3
+				会计/报表,	3,	4
+					  """.split("\n");
+
+		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
+		final var ar = new AtomicReference<String>(); // 当前分组
+		final var rbs = IRecord.rb("user,user_role,role,permission,role_permission").get(user_rb, userole_rb, role_rb,
+				perm_rb, roleperm_rb); // 表记录构建器集合 tbl -> rb
+		final var pattern = Pattern.compile("\\s*([-_a-zA-z0-9]+):.*\\s*");
+		Stream.of(datalines).filter(e -> !e.matches("(^\\s*$)|^(\\s*#+.*$)")).map(e -> e.strip()) // 过滤空行并去除首尾空白
+				.peek(e -> Optional.ofNullable(pattern.matcher(e)) // 表名检测
+						.map(m -> m.matches() ? m.group(1) : null).ifPresent(ar::set)) // 检测到表名
+				.filter(e -> !e.matches("%s\\s*:\\s*".formatted(ar.get()))) // 过滤表名行
+				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) //
+				.forEach(e -> rbs.opt(ar.get()) //
+						.map(Types.cast(MyDataApp.Builder.class)) //
+						.map(rb -> rb.get(e.split("[,\\s\\t]+")))
+						.ifPresent(tbldatas.computeIfAbsent(ar.get(), k -> new ArrayList<>())::add));
+		tbldatas.forEach((tblname, recs) -> {
+			recs.stream().map(rec -> insql("t_%s".formatted(tblname), rec)).peek(Output::println)
+					.forEach(dataApp::sqlexecute);
+		});
 
 		println("show tables", dataApp.sqldframe("show tables"));
 		println("---");
