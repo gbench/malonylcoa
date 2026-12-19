@@ -3,6 +3,7 @@ package gbench.sandbox.data.erdl;
 import static gbench.util.io.Output.println;
 
 import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import static gbench.util.data.MyDataApp.ctsql;
 import static gbench.util.data.MyDataApp.insql;
 import static gbench.util.data.MyDataApp.upsql;
 
+import gbench.util.array.INdarray;
 import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ERDLEngine;
@@ -155,6 +157,12 @@ public class ErdlTest {
 		println("sale:2", perms_of.apply(2));
 		println("acct:3", perms_of.apply(3));
 		println("---");
+		println("path:user->role", rbac_erd.path("user->role"));
+		println("---");
+		println("path:user->permission",
+				rbac_erd.pathS("user->permission").collect(INdarray.ndclc())
+						.map((i, e) -> i < 1 ? e.toString(true) : e.toString()) // 第一个节点转成parent->child模式
+						.collect(Collectors.joining(",")));
 
 	}
 

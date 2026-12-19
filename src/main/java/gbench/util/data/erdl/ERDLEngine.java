@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.*;
+import java.util.stream.Stream;
 
 /**
  * ERDLEngine —— ERDL（ER Definition & Retrieval Language）的参考实现引擎。
@@ -53,8 +54,8 @@ public final class ERDLEngine {
 
 	/** 外键边：无向物理事实 childTable.fkColumn -> parentTable.pkColumn */
 	public static final class FkEdge {
-		public final String childTable, fkColumn, parentTable, pkColumn;
-		public final boolean notNull; // + 强约束（NOT NULL）
+		private final String childTable, fkColumn, parentTable, pkColumn;
+		private final boolean notNull; // + 强约束（NOT NULL）
 
 		public FkEdge(String c, String fk, String p, String pk, boolean nn) {
 			this.childTable = c;
@@ -62,6 +63,22 @@ public final class ERDLEngine {
 			this.parentTable = p;
 			this.pkColumn = pk;
 			this.notNull = nn;
+		}
+
+		public String pt() {
+			return this.parentTable;
+		}
+
+		public String ct() {
+			return this.childTable;
+		}
+
+		public String pk() {
+			return this.pkColumn;
+		}
+
+		public String fk() {
+			return this.fkColumn;
 		}
 
 		public boolean isChildToParent(String from) {
@@ -72,8 +89,19 @@ public final class ERDLEngine {
 			return cur.equals(childTable) ? parentTable : childTable;
 		}
 
+		/**
+		 * 
+		 * @param flag 是否采用从parent->child次序, true:parent->child;false:child->parent
+		 * @return
+		 */
+		public String toString(final boolean flag) {
+			final var nn = (notNull ? " [NN]" : "");
+			return flag ? "%s:%s->%s:%s".formatted(parentTable, pkColumn, childTable, fkColumn, nn)
+					: "%s:%s->%s:%s".formatted(childTable, fkColumn, parentTable, pkColumn, nn);
+		}
+
 		public String toString() {
-			return childTable + "." + fkColumn + "->" + parentTable + "." + pkColumn + (notNull ? " [NN]" : "");
+			return toString(false);
 		}
 	}
 
@@ -882,6 +910,16 @@ public final class ERDLEngine {
 			return sqlhandler -> key -> value -> {
 				return sqlhandler.apply(this.query("%s(%s)->%s".formatted(start, key, target), value));
 			};
+		}
+
+		/**
+		 * 路径信息
+		 * 
+		 * @param dsl: "start,target" 或者 "start -> target"
+		 * @return
+		 */
+		public Stream<FkEdge> pathS(final String dsl) {
+			return this.path(dsl).stream();
 		}
 
 		/**
