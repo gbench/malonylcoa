@@ -2,6 +2,8 @@ package gbench.sandbox.data.erdl;
 
 import static gbench.util.io.Output.println;
 
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import static gbench.util.data.DataApp.IRecord.REC;
 import static gbench.util.data.MyDataApp.ctsql;
 import static gbench.util.data.MyDataApp.insql;
 
+import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ERDLEngine;
 import static gbench.util.data.DataApp.IRecord;
@@ -84,36 +87,61 @@ public class ErdlTest {
 	public void quz() {
 		final var dataApp = new MyDataApp(h2_rec);
 		final var eng = new ERDLEngine();
+
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
 		final var erdesc = "user+,role+_,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
 		final var rbac_erd = eng.compile(erdesc);
-		final var user_rb = IRecord.rb("id,name,account,password");
-		final var user_role_rb = IRecord.rb("id,name,user_id,role_id");
-		final var role_rb = IRecord.rb("id,name");
-		final var role_perm_rb = IRecord.rb("id,name,role_id,permission_id");
-		final var perm_rb = IRecord.rb("id,name,description");
+		final var user_rb = IRecord.rb("id,name,account,password"); // 用户
+		final var userole_rb = IRecord.rb("id,name,user_id,role_id"); // 用户角色
+		final var role_rb = IRecord.rb("id,name"); // 角色
+		final var perm_rb = IRecord.rb("id,name,description,url,flag"); // 权限
+		final var roleperm_rb = IRecord.rb("name,role_id,permission_id"); // 角色权限
+		final var dbwriter = (BiConsumer<String, IRecord>) (tbl, rec) -> dataApp.sqlexecute(insql(tbl, rec));
 
-		//
+		// ERD 定义
 		println("erdesc", erdesc);
 		println("ddl", rbac_erd.ddl());
 
-		dataApp.sqlexecute(rbac_erd.ddl()); // 定义语句
-		dataApp.sqlexecute(insql("t_user", user_rb.get(1, "张三", "zhangsan", "123456")));
-		dataApp.sqlexecute(insql("t_role", role_rb.get(1, "销售")));
-		dataApp.sqlexecute(insql("t_role", role_rb.get(2, "会计")));
-		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(1, "张三/销售", 1, 1)));
-		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(2, "张三/会计", 1, 1)));
+		dataApp.sqlexecute(rbac_erd.ddl()); // 写入数据库模式
 
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(1, "开单", "开单")));
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(2, "出差", "出差")));
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(3, "记账", "记账")));
-		dataApp.sqlexecute(insql("t_permission", perm_rb.get(4, "报表", "报表")));
+		// 写入数据库信息
+		dbwriter.accept("t_user", user_rb.get(1, "管理员", "admin", "123456"));
+		dbwriter.accept("t_user", user_rb.get(2, "张三", "zhangsan", "123456"));
+		dbwriter.accept("t_user", user_rb.get(3, "李四", "lisi", "123456"));
 
-		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(1, "销售/开单", 1, 1)));
-		dataApp.sqlexecute(insql("t_role_permission", role_perm_rb.get(2, "销售/出差", 1, 2)));
+		dbwriter.accept("t_role", role_rb.get(1, "管理员"));
+		dbwriter.accept("t_role", role_rb.get(2, "销售"));
+		dbwriter.accept("t_role", role_rb.get(3, "会计"));
+
+		dbwriter.accept("t_user_role", userole_rb.get(1, "管理员/管理员", 1, 1));
+		dbwriter.accept("t_user_role", userole_rb.get(2, "张三/销售", 2, 2));
+		dbwriter.accept("t_user_role", userole_rb.get(3, "李四/会计", 3, 3));
+
+		dbwriter.accept("t_permission", perm_rb.get(1, "开单", "开单", "/saleordereq", 1));
+		dbwriter.accept("t_permission", perm_rb.get(2, "出差", "出差", "/travalreq", 1));
+		dbwriter.accept("t_permission", perm_rb.get(3, "记账", "记账", "/acct", 1));
+		dbwriter.accept("t_permission", perm_rb.get(4, "报表", "报表", "/fstmt", 1));
+
+		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/开单", 1, 1));
+		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/出差", 1, 2));
+		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/记账", 1, 3));
+		dbwriter.accept("t_role_permission", roleperm_rb.get("管理员/报表", 1, 4));
+
+		dbwriter.accept("t_role_permission", roleperm_rb.get("销售/开单", 2, 1));
+		dbwriter.accept("t_role_permission", roleperm_rb.get("销售/出差", 2, 2));
+
+		dbwriter.accept("t_role_permission", roleperm_rb.get("会计/记账", 3, 3));
+		dbwriter.accept("t_role_permission", roleperm_rb.get("会计/报表", 3, 4));
 
 		println("show tables", dataApp.sqldframe("show tables"));
+		println("---");
 		println("user(id)->permission:1", dataApp.sqldframe(rbac_erd.query("user(id)->permission", 1)));
+		println("---");
+		final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
+		println("admin:1", perms_of.apply(1));
+		println("sale:2", perms_of.apply(2));
+		println("acct:3", perms_of.apply(3));
+		println("---");
 
 	}
 

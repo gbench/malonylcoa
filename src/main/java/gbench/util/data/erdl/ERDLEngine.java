@@ -1,6 +1,7 @@
 package gbench.util.data.erdl;
 
 import java.util.*;
+import java.util.function.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.*;
 
@@ -232,8 +233,8 @@ public final class ERDLEngine {
 
 	/**
 	 * 语句分类。取代原先 {@code [^)]*} 形式的正则——那些正则在 {@code name^varchar(64)}、
-	 * {@code amount^{decimal(30,5)}} 这类含嵌套小括号的键上会提前截断， 使整条语句被静默丢弃。
-	 * 本方法按括号配对读取，嵌套括号与 {@code ^{...}} 里的逗号都能正确处理。
+	 * {@code amount^{decimal(30,5)}} 这类含嵌套小括号的键上会提前截断， 使整条语句被静默丢弃。 本方法按括号配对读取，嵌套括号与
+	 * {@code ^{...}} 里的逗号都能正确处理。
 	 */
 	private static StmtClass classify(String raw) {
 		final String s = raw.trim();
@@ -372,12 +373,12 @@ public final class ERDLEngine {
 	/** 引用修饰：+ 两侧皆强并向后传递；_ 为闸门；+_ 先强后弱；_+ 先弱后强。 */
 	private static final class Ref {
 		final String name;
-		final boolean strong;    // 兼容括号形态：[a+,b] 中 + 为真
-		final boolean gate;      // 兼容括号形态：_ 为阻断闸门
-		final boolean toLeft;    // 与左邻实体（链中前一个）的关联是否强（NOT NULL）
-		final boolean toRight;   // 与右邻实体（链中后一个）的关联是否强（NOT NULL）
+		final boolean strong; // 兼容括号形态：[a+,b] 中 + 为真
+		final boolean gate; // 兼容括号形态：_ 为阻断闸门
+		final boolean toLeft; // 与左邻实体（链中前一个）的关联是否强（NOT NULL）
+		final boolean toRight; // 与右邻实体（链中后一个）的关联是否强（NOT NULL）
 		final boolean propagate; // 是否把强关联向后（下一个位置）传递
-		final boolean explicit;  // 是否显式带修饰符；未显式者才继承传递位
+		final boolean explicit; // 是否显式带修饰符；未显式者才继承传递位
 
 		Ref(String n, boolean s, boolean g, boolean l, boolean r, boolean p, boolean e) {
 			name = n;
@@ -458,8 +459,8 @@ public final class ERDLEngine {
 	}
 
 	/**
-	 * 解析单个键词法：{@code name}、{@code name^type}、{@code name^{type}}、{@code name:type} 四者等价。
-	 * 大括号只是装饰（白皮书记述「{type} 没有意义」），一律剥离；类型原样采用，不做归一化。
+	 * 解析单个键词法：{@code name}、{@code name^type}、{@code name^{type}}、{@code name:type}
+	 * 四者等价。 大括号只是装饰（白皮书记述「{type} 没有意义」），一律剥离；类型原样采用，不做归一化。
 	 */
 	static KeyDef parseKeyDef(String raw) {
 		final String s = raw.trim();
@@ -718,7 +719,10 @@ public final class ERDLEngine {
 		return DEFAULT_TYPE;
 	}
 
-	/** id 主键为整型（INT/INTEGER/LONG/BIGINT，含 SMALLINT/MEDIUMINT/TINYINT）时可自增，输出 AUTO_INCREMENT。 */
+	/**
+	 * id 主键为整型（INT/INTEGER/LONG/BIGINT，含 SMALLINT/MEDIUMINT/TINYINT）时可自增，输出
+	 * AUTO_INCREMENT。
+	 */
 	static boolean autoIncrementable(String type) {
 		if (type == null)
 			return false;
@@ -747,8 +751,7 @@ public final class ERDLEngine {
 	}
 
 	/**
-	 * 依赖排序：让父表先于引用它的子表建表。 PostgreSQL / H2 会校验内联 REFERENCES 的目标表是否已存在，
-	 * 顺序反了会直接失败。
+	 * 依赖排序：让父表先于引用它的子表建表。 PostgreSQL / H2 会校验内联 REFERENCES 的目标表是否已存在， 顺序反了会直接失败。
 	 */
 	private List<String> ddlOrder(ErdInfo ir) {
 		final List<String> all = new ArrayList<>(ir.keySet());
@@ -822,8 +825,8 @@ public final class ERDLEngine {
 
 	/** 编译入口：一行 erdesc(defkeys 或 protofks) → 可执行句柄。自动判别前端形态。 */
 	public Compiled compile(String erdl) {
-		final boolean proto = erdl != null && (erdl.contains("->") || erdl.contains("+") || erdl.contains("$entity")
-			|| erdl.contains("#entity"));
+		final boolean proto = erdl != null
+				&& (erdl.contains("->") || erdl.contains("+") || erdl.contains("$entity") || erdl.contains("#entity"));
 		return new Compiled(this, proto ? protofks2defkeys(erdl) : parseDefkeys(erdl));
 	}
 
@@ -839,6 +842,46 @@ public final class ERDLEngine {
 
 		public String query(String dsl, Object id) {
 			return engine.query(dsl, ir, id);
+		}
+
+		/**
+		 * 简化查询
+		 * 
+		 * <pre>{@code
+		 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
+		 * println("admin:1", perms_of.apply(1));
+		 * }
+		 * </pre>
+		 * 
+		 * @param <T>
+		 * @param dsl: "start,target" 或者 "start -> target"
+		 * @return
+		 */
+		public <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(final String dsl) {
+			final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
+			return ps.length < 2 ? null : this.sqlqueryGen(ps[0], ps[1]);
+		}
+
+		/**
+		 * 简化查询
+		 * 
+		 * <pre>{@code
+		 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user", "permission").apply(dataApp::sqldframe)
+		 * 		.apply("id");
+		 * println("admin:1", perms_of.apply(1));
+		 * }
+		 * </pre>
+		 * 
+		 * @param <T>
+		 * @param start  开始表
+		 * @param target 结束表
+		 * @return
+		 */
+		public <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(String start,
+				String target) {
+			return sqlhandler -> key -> value -> {
+				return sqlhandler.apply(this.query("%s(%s)->%s".formatted(start, key, target), value));
+			};
 		}
 
 		public String ddl() {
