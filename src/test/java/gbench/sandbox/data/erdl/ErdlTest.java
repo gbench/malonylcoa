@@ -127,44 +127,49 @@ public class ErdlTest {
 
 		// 数据配置
 		final var datalines = """
-				# 用户表
-				user:
-				1,	管理员,	admin,		123456
-				2,	张三,		zhangsan,	123456
-				3,	李四,		lisi,		123456
+						# 用户表
+						user:
+						#id	#name	#account	#password
+						1,	管理员,	admin,		123456
+						2,	张三,		zhangsan,	123456
+						3,	李四,		lisi,		123456
 
-				# 角色表
-				role:
-				1,	管理员
-				2,	销售
-				3,	会计
+						# 角色表
+						role:
+						#id	#name
+						1,	管理员
+						2,	销售
+						3,	会计
 
-				# 用户角色表
-				user_role:
-				1,	管理员/管理员,	1,	1
-				2,	张三/销售,		2,	2
-				3,	李四/会计,		3,	3
+						# 用户角色表
+						user_role:
+						#id	name		#user_id	#role_id
+						1,	管理员/管理员,	1,			1
+						2,	张三/销售,		2,			2
+						3,	李四/会计,		3,			3
 
-				# 权限表
-				permission:
-				1,	开单,		开单,		/saleordereq,	1
-				2,	出差,		出差,		/travalreq, 	1
-				3,	记账,		记账,		/acct,			1
-				4,	报表,		报表,		/fstmt,			1
+						# 权限表
+						permission:
+						#id	#name	#description	#url			#flag
+						1,	开单,		开单,				/saleordereq,	1
+						2,	出差,		出差,				/travalreq, 	1
+						3,	记账,		记账,				/acct,			1
+						4,	报表,		报表,				/fstmt,			1
 
-				# 角色权限
-				role_permission:
-				管理员/开单,	1,	1
-				管理员/出差,	1,	2
-				管理员/记账,	1,	3
-				管理员/报表,	1,	4
+						# 角色权限
+						role_permission:
+						#name		#role_id	#permission_id
+						管理员/开单,	1,			1
+						管理员/出差,	1,			2
+						管理员/记账,	1,			3
+						管理员/报表,	1,			4
 
-				销售/开单,	2,	1
-				销售/出差,	2,	2
+						销售/开单,		2,			1
+						销售/出差,		2,			2
 
-				会计/记账,	3,	3
-				会计/报表,	3,	4
-					  """.split("\n");
+						会计/记账,		3,			3
+						会计/报表,		3,			4
+				""".split("\n");
 
 		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
 		final var ar = new AtomicReference<String>(); // 当前分组
