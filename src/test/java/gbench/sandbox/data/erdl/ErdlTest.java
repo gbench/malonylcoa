@@ -173,17 +173,18 @@ public class ErdlTest {
 		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
 		final var ar = new AtomicReference<String>(); // 当前分组
 		final var rbs = REC(); // 表记录构建器集合 tbl -> rb
-		final var pattern = Pattern.compile("\\s*([-_a-zA-Z0-9]+):.*\\s*"); // 表名模式
+		final var tblpattern = Pattern.compile("\\s*([-_a-zA-Z0-9]+):.*\\s*"); // 表名模式
+		final var keypattern = Pattern.compile("#([-_a-zA-Z]+)"); // 键名模式
 		final Predicate<String> pred_comment = line -> { // 判断是否是空行并带有副作用探测数据表模式定义行，维护表记录构建器集合rbs的维护&更新！
-			final var matcher = Pattern.compile("#([-_a-zA-Z]+)").matcher(line); // 键名模式
-			final Supplier<String> reader = () -> matcher.find() ? matcher.group(1) : null; // 读取数据
-			final var keys = Stream.iterate(reader.get(), Objects::nonNull, e -> reader.get()).toArray();
+			final var matcher = keypattern.matcher(line); // 键名模式
+			final Supplier<String> keyreader = () -> matcher.find() ? matcher.group(1) : null; // 键名读取器
+			final var keys = Stream.iterate(keyreader.get(), Objects::nonNull, e -> keyreader.get()).toArray();
 			Optional.ofNullable(keys).map(ks -> ks.length > 0 ? ks : null) // 仅当键值非空是及逆行构建器转换
 					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新
 			return line.matches("(^\\s*$)|^(\\s*#+.*$)");
 		}; // pred_comment
 		Stream.of(datalines).filter(pred_comment.negate()).map(String::strip) // 过滤空行并去除首尾空白
-				.peek(e -> Optional.ofNullable(pattern.matcher(e)) // 表名检测
+				.peek(e -> Optional.ofNullable(tblpattern.matcher(e)) // 表名检测
 						.map(m -> m.matches() ? m.group(1) : null).ifPresent(ar::set)) // 检测到表名
 				.filter(e -> !e.matches("%s\\s*:\\s*".formatted(ar.get()))) // 过滤表名行
 				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) // 查看过程信息
