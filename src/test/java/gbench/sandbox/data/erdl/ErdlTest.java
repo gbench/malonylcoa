@@ -85,9 +85,9 @@ public class ErdlTest {
 		final var dataApp = new MyDataApp(h2_rec);
 		final var eng = new ERDLEngine();
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
-		final var erdesc = "user+,role+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account;password)";
+		final var erdesc = "user+,role+_,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
 		final var rbac_erd = eng.compile(erdesc);
-		final var user_rb = IRecord.rb("id,name");
+		final var user_rb = IRecord.rb("id,name,account,password");
 		final var user_role_rb = IRecord.rb("id,name,user_id,role_id");
 		final var role_rb = IRecord.rb("id,name");
 		final var role_perm_rb = IRecord.rb("id,name,role_id,permission_id");
@@ -98,7 +98,7 @@ public class ErdlTest {
 		println("ddl", rbac_erd.ddl());
 
 		dataApp.sqlexecute(rbac_erd.ddl()); // 定义语句
-		dataApp.sqlexecute(insql("t_user", user_rb.get(1, "zhangsan")));
+		dataApp.sqlexecute(insql("t_user", user_rb.get(1, "张三", "zhangsan", "123456")));
 		dataApp.sqlexecute(insql("t_role", role_rb.get(1, "销售")));
 		dataApp.sqlexecute(insql("t_role", role_rb.get(2, "会计")));
 		dataApp.sqlexecute(insql("t_user_role", user_role_rb.get(1, "张三/销售", 1, 1)));
