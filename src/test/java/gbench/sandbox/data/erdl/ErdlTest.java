@@ -4,11 +4,15 @@ import static gbench.util.io.Output.println;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.List;
+import java.util.Objects;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 
 import org.junit.jupiter.api.Test;
@@ -114,11 +118,6 @@ public class ErdlTest {
 		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
 		final var erdesc = "user+,role+_,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
 		final var rbac_erd = erdl.compile(erdesc); // Role-Based Access Control 的 ER模型
-		final var user_rb = IRecord.rb("id,name,account,password"); // 用户
-		final var userole_rb = IRecord.rb("id,name,user_id,role_id"); // 用户角色
-		final var role_rb = IRecord.rb("id,name"); // 角色
-		final var perm_rb = IRecord.rb("id,name,description,url,flag"); // 权限
-		final var roleperm_rb = IRecord.rb("name,role_id,permission_id"); // 角色权限, 为了便于手工输入，此处省略了id
 
 		// ERD 定义
 		println("erdesc", erdesc); // ERD 模型描述
@@ -143,7 +142,7 @@ public class ErdlTest {
 
 						# 用户角色表
 						user_role:
-						#id	name		#user_id	#role_id
+						#id	#name		#user_id	#role_id
 						1,	管理员/管理员,	1,			1
 						2,	张三/销售,		2,			2
 						3,	李四/会计,		3,			3
@@ -173,10 +172,17 @@ public class ErdlTest {
 
 		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
 		final var ar = new AtomicReference<String>(); // 当前分组
-		final var rbs = IRecord.rb("user,user_role,role,permission,role_permission").get(user_rb, userole_rb, role_rb,
-				perm_rb, roleperm_rb); // 表记录构建器集合 tbl -> rb
+		final var rbs = REC(); // 表记录构建器集合 tbl -> rb
 		final var pattern = Pattern.compile("\\s*([-_a-zA-Z0-9]+):.*\\s*"); // 表名模式
-		Stream.of(datalines).filter(e -> !e.matches("(^\\s*$)|^(\\s*#+.*$)")).map(e -> e.strip()) // 过滤空行并去除首尾空白
+		final Predicate<String> pred_comment = line -> { // 判断是否是谓词
+			final var matcher = Pattern.compile("#([-_a-zA-Z]+)").matcher(line); // 键名模式
+			final Supplier<String> reader = () -> matcher.find() ? matcher.group(1) : null; // 读取数据
+			final var keys = Stream.iterate(reader.get(), Objects::nonNull, e -> reader.get()).toArray();
+			Optional.ofNullable(keys).map(e -> e.length > 0 ? e : null) // 仅当键值非空是及逆行构建器转换
+					.map(IRecord::rb).ifPresent(e -> rbs.add(ar.get(), e)); // 强制覆盖使用最新
+			return line.matches("(^\\s*$)|^(\\s*#+.*$)");
+		}; // pred_comment
+		Stream.of(datalines).filter(pred_comment.negate()).map(e -> e.strip()) // 过滤空行并去除首尾空白
 				.peek(e -> Optional.ofNullable(pattern.matcher(e)) // 表名检测
 						.map(m -> m.matches() ? m.group(1) : null).ifPresent(ar::set)) // 检测到表名
 				.filter(e -> !e.matches("%s\\s*:\\s*".formatted(ar.get()))) // 过滤表名行
