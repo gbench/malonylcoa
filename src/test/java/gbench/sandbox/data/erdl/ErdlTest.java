@@ -114,7 +114,7 @@ public class ErdlTest {
 		final var dataApp = new MyDataApp(h2_rec("erdl_quz"));
 		final var erdl = new ERDLEngine();
 
-		// $entity(id:BIGINT,name) 中包含id是因为，尽管表都必须有id,但是可以通过$entity设置主键类型
+		// $entity(id:BIGINT,name)旨在用$entity设置id类型(尽管id是必须字段)。role_+表明左侧user_role关系中role_id无限制但右侧role_permission里需notnull
 		final var erdesc = "user+,role_+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
 		final var rbac_erd = erdl.compile(erdesc); // Role-Based Access Control 的 ER模型
 
