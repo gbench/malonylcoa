@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.*;
 
 /**
- * ERDLEngine —— ERDL（ER Definition & Retrieval Language）的参考实现引擎。
+ * ErdlEngine —— ERDL（ER Definition & Retrieval Language）的参考实现引擎。
  *
  * <p>
  * ERDL 是一门把「数据建模」与「数据检索」统一到同一份 IR 之上的微型语言。 三前端（defkeys / protofks / 库自省）→ 一
