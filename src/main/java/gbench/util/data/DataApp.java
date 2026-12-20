@@ -1708,13 +1708,64 @@ public class DataApp {
 
 		/**
 		 * 取键值
+		 * 
+		 * @param <T>
+		 * @param <U>
+		 * @param name   键名
+		 * @param mapper 键值变换函数 t-&gt;u
+		 * @return 键值Optional
+		 */
+		@SuppressWarnings("unchecked")
+		default public <T, U> Optional<U> opt(final String name, final Function<T, U> mapper) {
+			return Optional.ofNullable(this.get(name)).map(e -> mapper.apply(((T) e)));
+		}
+
+		/**
+		 * 取键值
 		 *
-		 * @param idx 键名索引从0开始
+		 * @param name   键名
+		 * @param tclazz 类型占位符用于提示编译器注意类型
+		 * @return 键值Optional
+		 */
+		@SuppressWarnings("unchecked")
+		default public <T> Optional<T> opt(final String name, final Class<T> tclazz) {
+			return Optional.ofNullable((T) this.get(name));
+		}
+
+		/**
+		 * 取键名索引的值
+		 * 
+		 * @param <T>
+		 * @param name 键名索引
 		 * @return 键值Optional
 		 */
 		default public Optional<Object> opt(final int idx) {
-			final String key = this.keyOf(idx);
-			return Optional.ofNullable(this.get(key));
+			return this.opt(this.keyOf(idx));
+		}
+
+		/**
+		 * 取键名索引的值
+		 * 
+		 * @param <T>
+		 * @param <U>
+		 * @param idx    键名索引
+		 * @param mapper 键值变换函数 t-&gt;u
+		 * @return
+		 */
+		default public <T, U> Optional<U> opt(final int idx, final Function<T, U> mapper) {
+			return this.opt(this.keyOf(idx), mapper);
+		}
+
+		/**
+		 * 取键名索引的值
+		 * 
+		 * @param <T>
+		 * @param name   键名索引
+		 * @param tclazz 类型占位符用于提示编译器注意类型
+		 * @return 键值Optional
+		 */
+		default public <T> Optional<T> opt(final int idx, final Class<T> tclazz) {
+			return this.opt(this.keyOf(idx), tclazz);
 		}
 
 		/**

@@ -173,20 +173,22 @@ public class ErdlTest {
 		final var rbs = REC(); // 表记录构建器集合 tbl -> rb
 		final var tblpattern = Pattern.compile("\\s*([-_a-zA-Z0-9]+):.*\\s*"); // 表名模式
 		final var keypattern = Pattern.compile("#([-_a-zA-Z]+)"); // 键名模式
-		final Predicate<String> pred_comment = line -> { // 判断是否是空行并带有副作用探测数据表模式定义行，维护表记录构建器集合rbs的维护&更新！
+		final Predicate<String> pred_tbl = line -> Optional.ofNullable(tblpattern.matcher(line)) // 检测是否是一个表名
+				.map(m -> m.matches() ? m.group(1) : null).map(q -> ar.updateAndGet(p -> { // 更新而后再读取：p旧值,q新值
+					println("表域切换：%s->%s".formatted(null == p ? "init" : p, q));
+					return q; // 返回最新值
+				})).isPresent(); // 表名检测
+		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用探测表名与数据表模式定义行，维护&更表作用域ar和表记录构建器集合rbs！
 			final var matcher = keypattern.matcher(line); // 键名模式
 			final Supplier<String> keyreader = () -> matcher.find() ? matcher.group(1) : null; // 键名读取器
 			final var keys = Stream.iterate(keyreader.get(), Objects::nonNull, e -> keyreader.get()).toArray();
 			Optional.ofNullable(keys).map(ks -> ks.length > 0 ? ks : null) // 仅当键值非空是及逆行构建器转换
 					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新
-			return line.matches("(^\\s*$)|^(\\s*#+.*$)");
+			return line.matches("(^\\s*$)|^(\\s*#+.*$)") || pred_tbl.test(line); // 过滤注释以及表名
 		}; // pred_comment
 		Stream.of(datalines).filter(pred_comment.negate()).map(String::strip) // 过滤空行并去除首尾空白
-				.peek(e -> Optional.ofNullable(tblpattern.matcher(e)) // 表名检测
-						.map(m -> m.matches() ? m.group(1) : null).ifPresent(ar::set)) // 检测到表名
-				.filter(e -> !e.matches("%s\\s*:\\s*".formatted(ar.get()))) // 过滤表名行
 				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) // 查看过程信息
-				.forEach(e -> rbs.opt(ar.get()).map(Types.cast(MyDataApp.Builder.class)) // 提取表记录构建器
+				.forEach(e -> rbs.opt(ar.get(), MyDataApp.Builder.class) // 提取表记录构建器
 						.map(rb -> rb.get(e.split("[,\\s\\t]+"))) // 生成表记录
 						.ifPresent(tbldatas.computeIfAbsent(ar.get(), k -> new ArrayList<>())::add)); // 把记录登记到表数据
 		tbldatas.forEach((tblname, recs) -> dataApp.sqlexecute(println(insql("t_%s".formatted(tblname), recs)))); // 查看数据库插入语句
