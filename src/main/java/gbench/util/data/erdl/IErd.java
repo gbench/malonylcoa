@@ -10,7 +10,7 @@ import gbench.util.data.erdl.ErdlEngine.ErdInfo;
 import gbench.util.data.erdl.ErdlEngine.FkEdge;
 
 /**
- * Interface for Entity Relation Diagram <br>
+ * Interface for Entity Relation Definations <br>
  * 实体关系模型的接口trait
  */
 public interface IErd {
