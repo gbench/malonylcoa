@@ -172,7 +172,7 @@ public class ErdlTest {
 					println("【表域切换 : %s -> %s】".formatted(null == p ? "NONE" : p, q));
 					return q; // 返回最新值
 				})).isPresent(); // 表名检测
-		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用探测表名与数据表模式定义行，维护&更表作用域ar和表记录构建器集合rbs！
+		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用探测表名与数据表模式定义行，维护&更新表作用域ar和表记录构建器集合rbs！
 			final var matcher = keypattern.matcher(line); // 键名模式
 			final Supplier<String> keyreader = () -> matcher.find() ? matcher.group(1) : null; // 键名读取器
 			final var keys = Stream.iterate(keyreader.get(), Objects::nonNull, e -> keyreader.get()).toArray();
