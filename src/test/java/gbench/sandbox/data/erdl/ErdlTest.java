@@ -25,6 +25,7 @@ import gbench.util.array.INdarray;
 import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ErdlEngine;
+import gbench.util.data.erdl.Erds;
 import gbench.util.type.Types;
 
 import static gbench.util.data.DataApp.IRecord;
@@ -111,11 +112,10 @@ public class ErdlTest {
 	@Test
 	public void quz() {
 		final var dataApp = new MyDataApp(h2_rec("erdl_quz"));
-		final var erdl = new ErdlEngine();
 
 		// $entity(id:BIGINT,name)旨在用$entity设置id类型(尽管id是必须字段)。role_+表明左侧user_role关系中role_id无限制但右侧role_permission里需notnull
 		final var erdesc = "user+,role_+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
-		final var rbac_erd = erdl.compile(erdesc); // Role-Based Access Control 的 ER模型
+		final var rbac_erd = Erds.of(erdesc); // Role-Based Access Control 的 ER模型
 
 		// ERD 定义
 		println("erdesc", erdesc); // ERD 模型描述
@@ -210,11 +210,10 @@ public class ErdlTest {
 
 	@Test
 	public void foo() {
-		final var erdl = new ErdlEngine();
-		final var erd = erdl.compile("user+,role+,permission+;$entity(id,name)");
+		final var erd = Erds.of("user+,role+,permission+;$entity(id,name)");
 		final var sql_id = erd.query("user(id)->permission", 1);
 		final var sql_name = erd.query("user(name)->permission", "zhangsan");
-		erdl.findPath("user", "permission", erd.edges());
+		erd.findPath("user", "permission", erd.edges());
 		println("sql_id", sql_id);
 		println("sql_name", sql_name);
 

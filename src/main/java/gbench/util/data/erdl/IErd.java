@@ -9,6 +9,10 @@ import java.util.stream.Stream;
 import gbench.util.data.erdl.ErdlEngine.ErdInfo;
 import gbench.util.data.erdl.ErdlEngine.FkEdge;
 
+/**
+ * Interface for Entity Relation Diagram <br>
+ * 实体关系模型的接口trait
+ */
 public interface IErd {
 
 	/**
@@ -22,6 +26,17 @@ public interface IErd {
 	 * @return
 	 */
 	ErdInfo erdInfo();
+
+	/**
+	 * 
+	 * @param start
+	 * @param target
+	 * @param edges
+	 * @return
+	 */
+	default List<FkEdge> findPath(String start, String target, List<FkEdge> edges) {
+		return this.engine().findPath(start, target, edges);
+	}
 
 	/**
 	 * 
