@@ -1,10 +1,8 @@
 package gbench.util.data.erdl;
 
 import java.util.*;
-import java.util.function.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.*;
-import java.util.stream.Stream;
 
 /**
  * ERDLEngine —— ERDL（ER Definition & Retrieval Language）的参考实现引擎。
@@ -818,9 +816,10 @@ public final class ERDLEngine {
 	}
 
 	/** 生成建表 DDL（白皮书 §10）。父表先于子表输出。 */
-	public String defkeys2ddl(ErdInfo ir) {
-		final StringBuilder sb = new StringBuilder();
+	public Map<String, String> defkeys2ddls(final ErdInfo ir) {
+		final Map<String, String> ddls = new LinkedHashMap<>(); // 定义语句
 		for (String name : ddlOrder(ir)) {
+			final StringBuilder sb = new StringBuilder();
 			final TableMeta t = ir.get(name);
 			sb.append("CREATE TABLE ").append(quote(t.name)).append(" (\n");
 			final List<String> cols = new ArrayList<>();
@@ -846,9 +845,10 @@ public final class ERDLEngine {
 				}
 				cols.add(col);
 			}
-			sb.append(String.join(",\n", cols)).append("\n);\n\n");
+			sb.append(String.join(",\n", cols)).append("\n);");
+			ddls.put(t.name, sb.toString());
 		}
-		return sb.toString().trim();
+		return ddls;
 	}
 
 	/** 编译入口：一行 erdesc(defkeys 或 protofks) → 可执行句柄。自动判别前端形态。 */
@@ -859,100 +859,24 @@ public final class ERDLEngine {
 	}
 
 	/** 编译产物：绑定 IR，提供 query/ddl 的便捷门面。 */
-	public static final class Compiled {
+	public static final class Compiled implements IErd {
 		public final ERDLEngine engine;
-		public final ErdInfo ir;
+		public final ErdInfo erdInfo;
 
-		Compiled(ERDLEngine e, ErdInfo ir) {
+		Compiled(ERDLEngine e, ErdInfo erdInfo) {
 			this.engine = e;
-			this.ir = ir;
+			this.erdInfo = erdInfo;
 		}
 
-		public String query(String dsl, Object id) {
-			return engine.query(dsl, ir, id);
+		@Override
+		public ERDLEngine engine() {
+			return this.engine;
 		}
 
-		/**
-		 * 简化查询
-		 * 
-		 * <pre>{@code
-		 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
-		 * println("admin:1", perms_of.apply(1));
-		 * }
-		 * </pre>
-		 * 
-		 * @param <T>
-		 * @param dsl: "start,target" 或者 "start -> target"
-		 * @return
-		 */
-		public <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(final String dsl) {
-			final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
-			return ps.length < 2 ? null : this.sqlqueryGen(ps[0], ps[1]);
+		@Override
+		public ErdInfo erdInfo() {
+			return this.erdInfo;
 		}
 
-		/**
-		 * 简化查询
-		 * 
-		 * <pre>{@code
-		 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user", "permission").apply(dataApp::sqldframe)
-		 * 		.apply("id");
-		 * println("admin:1", perms_of.apply(1));
-		 * }
-		 * </pre>
-		 * 
-		 * @param <T>
-		 * @param start  开始表
-		 * @param target 结束表
-		 * @return
-		 */
-		public <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(String start,
-				String target) {
-			return sqlhandler -> key -> value -> {
-				return sqlhandler.apply(this.query("%s(%s)->%s".formatted(start, key, target), value));
-			};
-		}
-
-		/**
-		 * 路径信息
-		 * 
-		 * @param dsl: "start,target" 或者 "start -> target"
-		 * @return
-		 */
-		public Stream<FkEdge> pathS(final String dsl) {
-			return this.path(dsl).stream();
-		}
-
-		/**
-		 * 路径信息
-		 * 
-		 * @param dsl: "start,target" 或者 "start -> target"
-		 * @return
-		 */
-		public List<FkEdge> path(final String dsl) {
-			final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
-			return ps.length < 2 ? null : this.engine.findPath(ps[0], ps[1], this.edges());
-		}
-
-		/**
-		 * 
-		 * @param start
-		 * @param target
-		 * @return
-		 */
-		public List<FkEdge> path(final String start, final String target) {
-			return this.engine.findPath(start, target, this.edges());
-		}
-
-		public String ddl() {
-			return engine.defkeys2ddl(ir);
-		}
-
-		public List<FkEdge> edges() {
-			return engine.inferEdges(ir);
-		}
-
-		public ErdInfo ir() {
-			return ir;
-		}
 	}
 }

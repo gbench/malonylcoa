@@ -1,0 +1,132 @@
+package gbench.util.data.erdl;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import gbench.util.data.erdl.ERDLEngine.ErdInfo;
+import gbench.util.data.erdl.ERDLEngine.FkEdge;
+
+public interface IErd {
+
+	/**
+	 * 
+	 * @return
+	 */
+	ERDLEngine engine();
+
+	/**
+	 * 
+	 * @return
+	 */
+	ErdInfo erdInfo();
+
+	/**
+	 * 
+	 * @param dsl
+	 * @param id
+	 * @return
+	 */
+	default String query(final String dsl, final Object id) {
+		return this.engine().query(dsl, this.erdInfo(), id);
+	}
+
+	/**
+	 * 简化查询
+	 * 
+	 * <pre>{@code
+	 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
+	 * println("admin:1", perms_of.apply(1));
+	 * }
+	 * </pre>
+	 * 
+	 * @param <T>
+	 * @param dsl: "start,target" 或者 "start -> target"
+	 * @return
+	 */
+	default <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(final String dsl) {
+		final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
+		return ps.length < 2 ? null : this.sqlqueryGen(ps[0], ps[1]);
+	}
+
+	/**
+	 * 简化查询
+	 * 
+	 * <pre>{@code
+	 * final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user", "permission").apply(dataApp::sqldframe).apply("id");
+	 * println("admin:1", perms_of.apply(1));
+	 * }
+	 * </pre>
+	 * 
+	 * @param <T>
+	 * @param start  开始表
+	 * @param target 结束表
+	 * @return
+	 */
+	default <T> Function<Function<String, T>, Function<String, Function<Object, T>>> sqlqueryGen(final String start,
+			final String target) {
+		return sqlhandler -> key -> value -> {
+			return sqlhandler.apply(this.query("%s(%s)->%s".formatted(start, key, target), value));
+		};
+	}
+
+	/**
+	 * 路径信息
+	 * 
+	 * @param dsl: "start,target" 或者 "start -> target"
+	 * @return
+	 */
+	default Stream<FkEdge> pathS(final String dsl) {
+		return this.path(dsl).stream();
+	}
+
+	/**
+	 * 路径信息
+	 * 
+	 * @param dsl: "start,target" 或者 "start -> target"
+	 * @return
+	 */
+	default List<FkEdge> path(final String dsl) {
+		final var ps = dsl.split("(\\s*,+\\s*)|(\\s*(-)+>\\s*)");
+		return ps.length < 2 ? null : this.engine().findPath(ps[0], ps[1], this.edges());
+	}
+
+	/**
+	 * 
+	 * @param start
+	 * @param target
+	 * @return
+	 */
+	default List<FkEdge> path(final String start, final String target) {
+		return this.engine().findPath(start, target, this.edges());
+	}
+
+	/**
+	 * 定义语句
+	 * 
+	 * @return
+	 */
+	default Map<String, String> ddls() {
+		return this.engine().defkeys2ddls(this.erdInfo());
+	}
+
+	/**
+	 * 数据定义语句 all in one
+	 * 
+	 * @return
+	 */
+	default String ddl() {
+		return this.ddls().values().stream().collect(Collectors.joining("\n\n"));
+	}
+
+	/**
+	 * 
+	 * @return
+	 */
+	default List<FkEdge> edges() {
+		return this.engine().inferEdges(this.erdInfo());
+	}
+
+}
