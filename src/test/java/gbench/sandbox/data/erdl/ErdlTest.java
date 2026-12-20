@@ -26,7 +26,6 @@ import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
 import gbench.util.data.erdl.ErdlEngine;
 import gbench.util.data.erdl.Erds;
-import gbench.util.type.Types;
 
 import static gbench.util.data.DataApp.IRecord;
 
@@ -124,37 +123,32 @@ public class ErdlTest {
 
 		// 数据配置
 		final var datalines = """
-						# 用户表
-						user:
+						user : 用户表
 						#id	#name	#account	#password
 						1,	管理员,	admin,		123456
 						2,	张三,		zhangsan,	123456
 						3,	李四,		lisi,		123456
 
-						# 角色表
-						role:
+						role : 角色表
 						#id	#name
 						1,	管理员
 						2,	销售
 						3,	会计
 
-						# 用户角色表
-						user_role:
+						user_role : 用户角色表
 						#id	#name		#user_id	#role_id
 						1,	管理员/管理员,	1,			1
 						2,	张三/销售,		2,			2
 						3,	李四/会计,		3,			3
 
-						# 权限表
-						permission:
+						permission : 权限表
 						#id	#name	#description	#url			#flag
 						1,	开单,		开单,				/saleordereq,	1
 						2,	出差,		出差,				/travalreq, 	1
 						3,	记账,		记账,				/acct,			1
 						4,	报表,		报表,				/fstmt,			1
 
-						# 角色权限
-						role_permission:
+						role_permission : 角色权限
 						#name		#role_id	#permission_id
 						管理员/开单,	1,			1
 						管理员/出差,	1,			2
