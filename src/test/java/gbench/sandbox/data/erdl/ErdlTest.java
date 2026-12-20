@@ -190,8 +190,17 @@ public class ErdlTest {
 		println("show tables", dataApp.sqldframe("show tables"));
 		println("---");
 		println("user(id)->permission:1", dataApp.sqldframe(rbac_erd.query("user(id)->permission", 1)));
-		println("---");
 		final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
+		final DFrame userdfm; // 用户数据
+		println("t_user", userdfm = dataApp.sqldframe("select * from t_user limit 5"));
+		userdfm.forEach(user -> { // 查询每个用户的权限
+			println("---");
+			final var userid = user.i4("id");
+			println("%s permissions".formatted(user.str("name")), perms_of.apply(userid));
+			println("---");
+			println("query:user->permission", rbac_erd.query("user->permission", userid));
+		}); // forEach
+
 		println("admin:1", perms_of.apply(1));
 		println("sale:2", perms_of.apply(2));
 		println("acct:3", perms_of.apply(3));
