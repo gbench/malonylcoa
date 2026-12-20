@@ -845,7 +845,7 @@ public final class ErdlEngine {
 				}
 				cols.add(col);
 			}
-			sb.append(String.join(",\n", cols)).append("\n);");
+			sb.append(String.join(",\n", cols)).append("\n)");
 			ddls.put(t.name, sb.toString());
 		}
 		return ddls;

@@ -133,7 +133,7 @@ public interface IErd {
 	 * @return
 	 */
 	default String ddl() {
-		return this.ddls().values().stream().collect(Collectors.joining("\n\n"));
+		return this.ddls().values().stream().collect(Collectors.joining(";\n\n"));
 	}
 
 	/**
