@@ -6,8 +6,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import gbench.util.data.erdl.ERDLEngine.ErdInfo;
-import gbench.util.data.erdl.ERDLEngine.FkEdge;
+import gbench.util.data.erdl.ErdlEngine.ErdInfo;
+import gbench.util.data.erdl.ErdlEngine.FkEdge;
 
 public interface IErd {
 
@@ -15,7 +15,7 @@ public interface IErd {
 	 * 
 	 * @return
 	 */
-	ERDLEngine engine();
+	ErdlEngine engine();
 
 	/**
 	 * 

@@ -24,8 +24,7 @@ import static gbench.util.data.MyDataApp.upsql;
 import gbench.util.array.INdarray;
 import gbench.util.data.DataApp.DFrame;
 import gbench.util.data.MyDataApp;
-import gbench.util.data.erdl.ERDLEngine;
-import gbench.util.io.Output;
+import gbench.util.data.erdl.ErdlEngine;
 import gbench.util.type.Types;
 
 import static gbench.util.data.DataApp.IRecord;
@@ -112,7 +111,7 @@ public class ErdlTest {
 	@Test
 	public void quz() {
 		final var dataApp = new MyDataApp(h2_rec("erdl_quz"));
-		final var erdl = new ERDLEngine();
+		final var erdl = new ErdlEngine();
 
 		// $entity(id:BIGINT,name)旨在用$entity设置id类型(尽管id是必须字段)。role_+表明左侧user_role关系中role_id无限制但右侧role_permission里需notnull
 		final var erdesc = "user+,role_+,permission+;$entity(id:BIGINT,name);#entity(description:text);user(account,password);permission(url,flag:boolean)";
@@ -211,7 +210,7 @@ public class ErdlTest {
 
 	@Test
 	public void foo() {
-		final var erdl = new ERDLEngine();
+		final var erdl = new ErdlEngine();
 		final var erd = erdl.compile("user+,role+,permission+;$entity(id,name)");
 		final var sql_id = erd.query("user(id)->permission", 1);
 		final var sql_name = erd.query("user(name)->permission", "zhangsan");
@@ -224,7 +223,7 @@ public class ErdlTest {
 
 	@Test
 	public void bar() {
-		final var erdl = new ERDLEngine();
+		final var erdl = new ErdlEngine();
 		Stream.of("user->role"//
 				, "user->[role]"//
 				, "user->[role];role->[permission];$entity(name,description)"//

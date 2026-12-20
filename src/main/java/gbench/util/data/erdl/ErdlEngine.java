@@ -28,7 +28,7 @@ import java.util.regex.*;
  * 说明：与 HrTest 不同，本引擎不依赖数据库。erdinfo 的 {@code data}（样本 DFrame）以
  * {@code List<Map<String,Object>>} 形式可选承载；检索后端直接产出 SQL 字符串（可交给任意 JDBC 执行）。
  */
-public final class ERDLEngine {
+public final class ErdlEngine {
 
 	// ============================ 领域原语（IR 类型） ============================
 
@@ -860,16 +860,16 @@ public final class ERDLEngine {
 
 	/** 编译产物：绑定 IR，提供 query/ddl 的便捷门面。 */
 	public static final class Compiled implements IErd {
-		public final ERDLEngine engine;
+		public final ErdlEngine engine;
 		public final ErdInfo erdInfo;
 
-		Compiled(ERDLEngine e, ErdInfo erdInfo) {
+		Compiled(ErdlEngine e, ErdInfo erdInfo) {
 			this.engine = e;
 			this.erdInfo = erdInfo;
 		}
 
 		@Override
-		public ERDLEngine engine() {
+		public ErdlEngine engine() {
 			return this.engine;
 		}
 
