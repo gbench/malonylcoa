@@ -171,7 +171,7 @@ public class ErdlTest {
 		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
 		final var ar = new AtomicReference<String>(); // 当前分组
 		final var rbs = REC(); // 表记录构建器集合 tbl -> rb
-		final var tblpattern = Pattern.compile("^\\s*([-_a-zA-Z0-9]+)\\s*:.*\\s*$"); // 表名模式,只标记":"前面的部分作表名，后面的予以忽略
+		final var tblpattern = Pattern.compile("^\\s*([-_a-zA-Z0-9]+)\\s*:(.*)$"); // 表名模式,只标记":"前面的部分作表名，后面的予以忽略
 		final var keypattern = Pattern.compile("#([-_a-zA-Z]+)"); // 键名模式
 		final Predicate<String> pred_tbl = line -> Optional.ofNullable(tblpattern.matcher(line)) // 检测是否是一个表名
 				.map(m -> m.matches() ? m.group(1) : null).map(q -> ar.updateAndGet(p -> { // 更新而后再读取：p旧值,q新值
