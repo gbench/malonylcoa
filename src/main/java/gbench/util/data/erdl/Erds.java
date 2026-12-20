@@ -1,7 +1,7 @@
 package gbench.util.data.erdl;
 
 /**
- * ERD 辅助图
+ * ERD 辅助类
  */
 public class Erds {
 
