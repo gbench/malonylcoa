@@ -119,9 +119,10 @@ public interface IErd {
 	}
 
 	/**
-	 * 定义语句
+	 * 定义语句 <br>
+	 * 返回每个表的创建语句create table
 	 * 
-	 * @return
+	 * @return [(table,ddl)]
 	 */
 	default Map<String, String> ddls() {
 		return this.engine().defkeys2ddls(this.erdInfo());
