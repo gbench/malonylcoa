@@ -199,7 +199,7 @@ public class ErdlTest {
 			println("id:%s permissions".formatted(user.str("id")), perms_of.apply(userid));
 			final var username = user.str("name");
 			final String queryByName;
-			println("sql:user->permission", queryByName = rbac_erd.sql("user(name)->permission", username));
+			println("query:user->permission", queryByName = rbac_erd.sql("user(name)->permission", username));
 			println("name:%s permissions".formatted(user.str("name")), dataApp.sqldframe(queryByName));
 		}); // forEach
 
