@@ -178,7 +178,7 @@ public class ErdlTest {
 			final var keys = Stream.iterate(keyreader.get(), Objects::nonNull, e -> keyreader.get()).toArray();
 			Optional.ofNullable(keys).map(ks -> ks.length > 0 ? ks : null) // 仅当键值非空是及逆行构建器转换
 					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新
-			return line.matches("(^\\s*$)|^(\\s*#+.*$)") || pred_tbl.test(line); // 过滤注释以及表名
+			return line.matches("^(\\s*)|(\\s*#+.*)$") || pred_tbl.test(line); // 过滤注释以及表名
 		}; // pred_comment
 		Stream.of(datalines).filter(pred_comment.negate()).map(String::strip) // 过滤空行并去除首尾空白
 				.peek(e -> println("{%s -> [%s]}".formatted(ar.get(), e))) // 查看过程信息
