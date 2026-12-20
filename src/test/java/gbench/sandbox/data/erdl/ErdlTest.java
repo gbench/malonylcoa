@@ -169,7 +169,7 @@ public class ErdlTest {
 		final var keypattern = Pattern.compile("#([-_a-zA-Z0-9]+)"); // 键名模式
 		final Predicate<String> pred_tbl = line -> Optional.ofNullable(tblpattern.matcher(line)) // 检测是否是一个表名
 				.map(m -> m.matches() ? m.group(1) : null).map(q -> ar.updateAndGet(p -> { // 更新而后再读取：p旧值,q新值
-					println("表域切换：%s->%s".formatted(null == p ? "init" : p, q));
+					println("【表域切换 : %s -> %s】".formatted(null == p ? "NONE" : p, q));
 					return q; // 返回最新值
 				})).isPresent(); // 表名检测
 		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用探测表名与数据表模式定义行，维护&更表作用域ar和表记录构建器集合rbs！
