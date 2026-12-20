@@ -39,6 +39,7 @@ public interface IErd {
 	}
 
 	/**
+	 * 查询sql语句
 	 * 
 	 * @param dsl
 	 * @param id
@@ -46,6 +47,17 @@ public interface IErd {
 	 */
 	default String query(final String dsl, final Object id) {
 		return this.engine().query(dsl, this.erdInfo(), id);
+	}
+
+	/**
+	 * 查询sql语句(query的别名）
+	 * 
+	 * @param dsl
+	 * @param id
+	 * @return
+	 */
+	default String sql(final String dsl, final Object id) {
+		return this.query(dsl, id);
 	}
 
 	/**

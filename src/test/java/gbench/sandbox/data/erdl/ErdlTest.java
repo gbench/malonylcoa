@@ -193,12 +193,14 @@ public class ErdlTest {
 		final var perms_of = rbac_erd.<DFrame>sqlqueryGen("user,permission").apply(dataApp::sqldframe).apply("id");
 		final DFrame userdfm; // 用户数据
 		println("t_user", userdfm = dataApp.sqldframe("select * from t_user limit 5"));
-		userdfm.forEach(user -> { // 查询每个用户的权限
+		userdfm.forEach(user -> { // 查询各个用户的权限
 			println("---");
 			final var userid = user.i4("id");
-			println("%s permissions".formatted(user.str("name")), perms_of.apply(userid));
-			println("---");
-			println("query:user->permission", rbac_erd.query("user->permission", userid));
+			println("id:%s permissions".formatted(user.str("name")), perms_of.apply(userid));
+			final var username = user.str("name");
+			final String queryByName;
+			println("sql:user->permission", queryByName = rbac_erd.sql("user(name)->permission", username));
+			println("name:%s permissions".formatted(user.str("name")), dataApp.sqldframe(queryByName));
 		}); // forEach
 
 		println("admin:1", perms_of.apply(1));
