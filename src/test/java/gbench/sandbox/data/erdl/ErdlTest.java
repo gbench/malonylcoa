@@ -196,7 +196,7 @@ public class ErdlTest {
 		userdfm.forEach(user -> { // 查询各个用户的权限
 			println("---");
 			final var userid = user.i4("id");
-			println("id:%s permissions".formatted(user.str("id")), perms_of.apply(userid));
+			println("id:%s permissions".formatted(userid), perms_of.apply(userid));
 			final var username = user.str("name");
 			final String queryByName;
 			println("sql:user->permission", queryByName = rbac_erd.sql("user(name)->permission", username));
