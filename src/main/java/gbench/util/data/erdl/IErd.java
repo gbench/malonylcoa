@@ -2,6 +2,7 @@ package gbench.util.data.erdl;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -58,6 +59,38 @@ public interface IErd {
 	 */
 	default String sql(final String dsl, final Object id) {
 		return this.query(dsl, id);
+	}
+
+	/**
+	 * 简化查询
+	 * 
+	 * <pre>{@code
+	 * println("name[张三]", rbac_erd.sqlqueryGen(dataApp::sqldframe).apply("user->permission").apply("name").apply("张三")));
+	 * }
+	 * </pre>
+	 * 
+	 * @param <T>
+	 * @param dsl: "start,target" 或者 "start -> target"
+	 * @return
+	 */
+	default <T> Function<String, Function<String, Function<Object, T>>> sqlqueryGen(Function<String, T> sqlhandler) {
+		return dsl -> key -> this.<T>sqlqueryGen(dsl).apply(sqlhandler).apply(key);
+	}
+
+	/**
+	 * 简化查询
+	 * 
+	 * <pre>{@code
+	 * println("name[李四]", rbac_erd.sqlqueryGen2(dataApp::sqldframe).apply("user->permission").apply("name", "李四"));
+	 * }
+	 * </pre>
+	 * 
+	 * @param <T>
+	 * @param dsl: "start,target" 或者 "start -> target"
+	 * @return
+	 */
+	default <T> Function<String, BiFunction<String, Object, T>> sqlqueryGen2(Function<String, T> sqlhandler) {
+		return (dsl) -> (key, value) -> this.<T>sqlqueryGen(dsl).apply(sqlhandler).apply(key).apply(value);
 	}
 
 	/**

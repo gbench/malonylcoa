@@ -162,9 +162,9 @@ public class ErdlTest {
 						会计/报表,		3,			4
 				""".split("\n");
 
-		final var tbldatas = new LinkedHashMap<String, List<IRecord>>();
-		final var ar = new AtomicReference<String>(); // 当前分组
-		final var rbs = REC(); // 表记录构建器集合 tbl -> rb
+		final var tbldatas = new LinkedHashMap<String, List<IRecord>>(); // 表数据
+		final var ar = new AtomicReference<String>(); // 当前数据分组标识：表作用域的名称容器
+		final var rbs = REC(); // 表记录构建器集合 [(tbl:表名,rb:数据构建器)]
 		final var tblpattern = Pattern.compile("^\\s*([-_a-zA-Z0-9]+)\\s*:(.*)$"); // 表名模式,只标记":"前面的部分作表名，后面的予以忽略
 		final var keypattern = Pattern.compile("#([-_a-zA-Z0-9]+)"); // 键名模式
 		final Predicate<String> pred_tbl = line -> Optional.ofNullable(tblpattern.matcher(line)) // 检测是否是一个表名
@@ -172,12 +172,12 @@ public class ErdlTest {
 					println("【表域切换 : %s -> %s】".formatted(null == p ? "NONE" : p, q));
 					return q; // 返回最新值
 				})).isPresent(); // 表名检测
-		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用探测表名与数据表模式定义行，维护&更新表作用域ar和表记录构建器集合rbs！
+		final Predicate<String> pred_comment = line -> { // 判断是否是空行或表名并带有副作用：探测表名与数据表模式定义行，维护&更新表作用域ar和表记录构建器集合rbs！
 			final var matcher = keypattern.matcher(line); // 键名模式
 			final Supplier<String> keyreader = () -> matcher.find() ? matcher.group(1) : null; // 键名读取器
 			final var keys = Stream.iterate(keyreader.get(), Objects::nonNull, e -> keyreader.get()).toArray();
 			Optional.ofNullable(keys).map(ks -> ks.length > 0 ? ks : null) // 仅当键值非空是及逆行构建器转换
-					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新
+					.map(IRecord::rb).ifPresent(rb -> rbs.add(ar.get(), rb)); // 强制覆盖使用最新rb
 			return line.matches("^(\\s*)|(\\s*#+.*)$") || pred_tbl.test(line); // 过滤注释以及表名
 		}; // pred_comment
 		Stream.of(datalines).filter(pred_comment.negate()).map(String::strip) // 过滤空行并去除首尾空白
@@ -203,6 +203,9 @@ public class ErdlTest {
 			println("name:%s permissions".formatted(user.str("name")), dataApp.sqldframe(queryByName));
 		}); // forEach
 
+		println("perms[id:1]", rbac_erd.sqlqueryGen(dataApp::sqldframe).apply("user->permission").apply("id").apply(1));
+		println("perms[李四]", rbac_erd.sqlqueryGen2(dataApp::sqldframe).apply("user->permission").apply("name", "李四"));
+
 		println("admin:1", perms_of.apply(1));
 		println("sale:2", perms_of.apply(2));
 		println("acct:3", perms_of.apply(3));
@@ -212,7 +215,6 @@ public class ErdlTest {
 		println("path:user->permission", rbac_erd.pathS("user->permission").collect(INdarray.ndclc()) //
 				.map((i, e) -> e.toString(i < 1)) // 第一个节点转成parent->child模式
 				.collect(Collectors.joining(",")));
-
 	}
 
 	@Test
