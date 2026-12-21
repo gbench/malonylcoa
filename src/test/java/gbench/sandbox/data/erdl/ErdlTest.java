@@ -232,7 +232,10 @@ public class ErdlTest {
 	@Test
 	public void bar() {
 		final var erdl = new ErdlEngine();
-		Stream.of("user->role"//
+		Stream.of("user" //
+				, "user;#entity(name,sex)"//
+				, "user,role" //
+				, "user->role"//
 				, "user->[role]"//
 				, "user->[role];role->[permission];$entity(name,description)"//
 				, "a->b;b,c,d;$entity(name,description)"//

@@ -343,11 +343,15 @@ public final class ErdlEngine {
 			}
 			default: { // 极简链：相邻对合成关系表
 				final List<Ref> refs = parseRefs(c.body);
-				for (int i = 0; i + 1 < refs.size(); i++) {
-					final String a = refs.get(i).name, b = refs.get(i + 1).name;
-					entitySet.add(tableName(a));
-					entitySet.add(tableName(b));
-					relationSet.add(tableName(a + "_" + b));
+				if (refs.size() < 2) { // 单表
+					entitySet.add(tableName(refs.get(0).name));
+				} else {
+					for (int i = 0; i + 1 < refs.size(); i++) {
+						final String a = refs.get(i).name, b = refs.get(i + 1).name;
+						entitySet.add(tableName(a));
+						entitySet.add(tableName(b));
+						relationSet.add(tableName(a + "_" + b));
+					}
 				}
 				break;
 			}
@@ -387,8 +391,7 @@ public final class ErdlEngine {
 			}
 			default: { // 极简链：user+,role_+,permission
 				final List<Ref> refs = parseRefs(c.body);
-				if (refs.size() > 1)
-					applyChainAsRelations(ir, refs);
+				applyChainAsRelations(ir, refs);
 				break;
 			}
 			}
@@ -462,25 +465,30 @@ public final class ErdlEngine {
 	 */
 	private void applyChainAsRelations(ErdInfo ir, List<Ref> refs) {
 		boolean propagate = false; // 由前一位显式 + 传来的强关联继承位
-		for (int i = 0; i + 1 < refs.size(); i++) {
-			final Ref a = refs.get(i), b = refs.get(i + 1);
-			final String rel = tableName(a.name + "_" + b.name);
-			final TableMeta rm = ir.table(rel);
-			rm.addKey("id");
-			// a 侧：a 与右邻 b 的关联。显式修饰看自身右侧；未显式者继承传递位。
-			final boolean nnA = a.explicit ? a.toRight : propagate;
-			rm.addKey(a.name + "_id");
-			if (nnA)
-				rm.notNullKeys.add(a.name + "_id");
-			// b 侧：b 与左邻 a 的关联。显式修饰看自身左侧；未显式者继承 a 的传递位。
-			final boolean nnB = b.explicit ? b.toLeft : a.propagate;
-			rm.addKey(b.name + "_id");
-			if (nnB)
-				rm.notNullKeys.add(b.name + "_id");
-			// 链中实体表的结构性主键：即使整条 erdesc 不带 $entity，也不产出「零列」空表
-			ir.table(tableName(a.name)).addKey("id");
-			ir.table(tableName(b.name)).addKey("id");
-			propagate = a.propagate;
+		if (refs.size() < 2) { // 单个节点的链
+			final Ref a = refs.get(0);
+			ir.table(tableName(a.name)).addKey("id"); // 增加id字段
+		} else {//
+			for (int i = 0; i + 1 < refs.size(); i++) {
+				final Ref a = refs.get(i), b = refs.get(i + 1);
+				final String rel = tableName(a.name + "_" + b.name);
+				final TableMeta rm = ir.table(rel);
+				rm.addKey("id");
+				// a 侧：a 与右邻 b 的关联。显式修饰看自身右侧；未显式者继承传递位。
+				final boolean nnA = a.explicit ? a.toRight : propagate;
+				rm.addKey(a.name + "_id");
+				if (nnA)
+					rm.notNullKeys.add(a.name + "_id");
+				// b 侧：b 与左邻 a 的关联。显式修饰看自身左侧；未显式者继承 a 的传递位。
+				final boolean nnB = b.explicit ? b.toLeft : a.propagate;
+				rm.addKey(b.name + "_id");
+				if (nnB)
+					rm.notNullKeys.add(b.name + "_id");
+				// 链中实体表的结构性主键：即使整条 erdesc 不带 $entity，也不产出「零列」空表
+				ir.table(tableName(a.name)).addKey("id");
+				ir.table(tableName(b.name)).addKey("id");
+				propagate = a.propagate;
+			}
 		}
 	}
 
@@ -853,8 +861,8 @@ public final class ErdlEngine {
 
 	/** 编译入口：一行 erdesc(defkeys 或 protofks) → 可执行句柄。自动判别前端形态。 */
 	public Compiled compile(String erdl) {
-		final boolean proto = erdl != null
-				&& (erdl.contains("->") || erdl.contains("+") || erdl.contains("$entity") || erdl.contains("#entity"));
+		final boolean proto = erdl != null && Pattern.compile("\\s*[a-zA-Z][a-zA-Z0-9,]+\\s*").matcher(erdl).matches()
+				|| (erdl.contains("->") || erdl.contains("+") || erdl.contains("$entity") || erdl.contains("#entity"));
 		return new Compiled(this, proto ? protofks2defkeys(erdl) : parseDefkeys(erdl));
 	}
 
